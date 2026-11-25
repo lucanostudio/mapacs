@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { sql } from '@/lib/neon';
 import { indexarDocumentoComIA } from '@/lib/gemini';
 import { fileToDataUrl } from '@/lib/fileUtils';
 import type { Categoria, PermissaoArquivo } from '@/types/arquivo';
@@ -201,32 +200,34 @@ export const UploadModal: React.FC<UploadModalProps> = ({
     setTags(tags.filter((t) => t !== tagToRemove));
   };
 
-  // Cadastrar Nova Categoria / Pasta no Neon
+  // Cadastrar Nova Categoria / Pasta no Servidor
   const handleCadastrarNovaCategoria = async () => {
     if (!novaCategoriaNome.trim()) return;
     setCriandoCategoria(true);
     setError(null);
 
     try {
-      const rows = await sql`
-        INSERT INTO categorias (nome, descricao)
-        VALUES (${novaCategoriaNome.trim()}, 'Criada via modal de upload')
-        RETURNING id, nome, descricao;
-      `;
+      const res = await fetch('/api/acervo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'create_category',
+          nome: novaCategoriaNome.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.categoria) {
+        throw new Error(data.error || 'Erro ao cadastrar categoria.');
+      }
 
-      if (rows && rows.length > 0) {
-        const novaCat: Categoria = {
-          id: rows[0].id,
-          nome: rows[0].nome,
-          descricao: rows[0].descricao,
-        };
-        setLocalCategorias((prev) => [...prev, novaCat]);
-        setCategoriaId(novaCat.id);
-        setNovaCategoriaNome('');
-        setShowNovaCategoria(false);
-        if (onCategoriaCriada) {
-          onCategoriaCriada(novaCat);
-        }
+      const novaCat: Categoria = data.categoria;
+      setLocalCategorias((prev) => [...prev, novaCat]);
+      setCategoriaId(novaCat.id);
+      setNovaCategoriaNome('');
+      setShowNovaCategoria(false);
+      if (onCategoriaCriada) {
+        onCategoriaCriada(novaCat);
       }
     } catch (err: any) {
       console.error('Erro ao criar categoria:', err);
@@ -291,84 +292,44 @@ export const UploadModal: React.FC<UploadModalProps> = ({
 
     try {
       const extensao = selectedFile.name.split('.').pop()?.toLowerCase() || 'bin';
+      if (extensao === 'svg') {
+        setError('Arquivos SVG não são permitidos por política de segurança.');
+        setLoading(false);
+        return;
+      }
       const fakeStorageUrl = await fileToDataUrl(selectedFile);
       const capaUrl = capaMode === 'custom' && capaFile ? await fileToDataUrl(capaFile) : null;
 
-      await sql`ALTER TABLE arquivos ADD COLUMN IF NOT EXISTS capa_url TEXT;`;
+      const res = await fetch('/api/acervo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'upload',
+          titulo: titulo.trim(),
+          descricao: descricao.trim() || null,
+          nomeOriginal: selectedFile.name,
+          tipoMime: selectedFile.type || 'application/octet-stream',
+          extensao,
+          tamanhoBytes: selectedFile.size,
+          urlArmazenamento: fakeStorageUrl,
+          capaUrl,
+          categoriaId: categoriaId || null,
+          anoPublicacao,
+          autor: autor.trim() || null,
+          departamento: departamento.trim() || null,
+          statusDoc,
+          tags,
+          isConfidencial,
+          acessoGeral,
+          permissoes,
+        }),
+      });
 
-      // 1. Inserir arquivo na tabela arquivos
-      const insertedRows = await sql`
-        INSERT INTO arquivos (
-          titulo, descricao, nome_original, tipo_mime, extensao, tamanho_bytes,
-          url_armazenamento, capa_url, categoria_id, ano_publicacao, autor, departamento,
-          status, tags, versao_atual, is_confidencial, criado_por
-        ) VALUES (
-          ${titulo.trim()},
-          ${descricao.trim() || null},
-          ${selectedFile.name},
-          ${selectedFile.type || 'application/octet-stream'},
-          ${extensao},
-          ${selectedFile.size},
-          ${fakeStorageUrl},
-          ${capaUrl},
-          ${categoriaId ? categoriaId : null}::uuid,
-          ${anoPublicacao},
-          ${autor.trim() || null},
-          ${departamento.trim() || null},
-          ${statusDoc},
-          ${tags},
-          1,
-          ${isConfidencial},
-          ${user?.id}::uuid
-        ) RETURNING id;
-      `;
-
-      const newArquivoId = insertedRows[0].id;
-
-      // 2. Inserir primeira versão
-      await sql`
-        INSERT INTO versoes_arquivos (
-          arquivo_id, versao, url_armazenamento, tamanho_bytes, notas_alteracao, criado_por
-        ) VALUES (
-          ${newArquivoId}::uuid,
-          1,
-          ${fakeStorageUrl},
-          ${selectedFile.size},
-          'Versão inicial criada via Upload Multi-formato',
-          ${user?.id}::uuid
-        );
-      `;
-
-      // 3. Inserir permissões granulares
-      if (acessoGeral === 'publico') {
-        for (const u of allUsers) {
-          await sql`
-            INSERT INTO permissoes_arquivos (arquivo_id, usuario_id, pode_visualizar, pode_baixar, pode_editar)
-            VALUES (${newArquivoId}::uuid, ${u.id}::uuid, true, true, false)
-            ON CONFLICT (arquivo_id, usuario_id) DO NOTHING;
-          `;
-        }
-      } else {
-        for (const p of permissoes) {
-          await sql`
-            INSERT INTO permissoes_arquivos (arquivo_id, usuario_id, pode_visualizar, pode_baixar, pode_editar)
-            VALUES (${newArquivoId}::uuid, ${p.usuario_id}::uuid, ${p.pode_visualizar}, ${p.pode_baixar}, ${p.pode_editar})
-            ON CONFLICT (arquivo_id, usuario_id) DO NOTHING;
-          `;
-        }
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Erro ao persistir o arquivo no banco de dados.');
       }
-
-      // 4. Gravar log de auditoria
-      await sql`
-        INSERT INTO logs_auditoria (usuario_id, arquivo_id, acao, ip_address, user_agent)
-        VALUES (
-          ${user?.id}::uuid,
-          ${newArquivoId}::uuid,
-          'upload',
-          '192.168.1.10',
-          ${navigator.userAgent}
-        );
-      `;
 
       onSuccess();
       onClose();
@@ -493,7 +454,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                     ref={fileInputRef}
                     type="file"
                     onChange={handleFileChange}
-                    accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,.svg,.mp4,.mov"
+                    accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,.webp,.mp4,.mov"
                     className="hidden"
                   />
                   {selectedFile ? (

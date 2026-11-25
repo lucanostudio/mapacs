@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import DOMPurify from 'dompurify';
 import { useAuth } from '@/contexts/AuthContext';
-import { sql } from '@/lib/neon';
 import {
   Megaphone,
   Plus,
@@ -66,26 +66,14 @@ export const ComunicadosView: React.FC = () => {
     if (!user) return;
     setLoading(true);
     try {
-      const rows = await sql`
-        SELECT 
-          a.id,
-          a.title,
-          a.category,
-          a.content_html,
-          a.image_urls,
-          a.notify_by_email,
-          a.created_by,
-          a.created_at,
-          a.updated_at,
-          EXISTS (
-            SELECT 1 FROM announcement_reads ar
-            WHERE ar.announcement_id = a.id AND ar.usuario_id = ${user.id}::uuid
-          ) AS is_read
-        FROM announcements a
-        ORDER BY a.created_at DESC;
-      `;
+      const res = await fetch('/api/comunicados', {
+        method: 'GET',
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Falha ao carregar comunicados');
+      const data = await res.json();
       setAnnouncements(
-        rows.map((r: any) => ({
+        (data.announcements || []).map((r: any) => ({
           ...r,
           image_urls: Array.isArray(r.image_urls) ? r.image_urls : [],
         }))
@@ -107,11 +95,15 @@ export const ComunicadosView: React.FC = () => {
 
     if (nextId && user && !item.is_read) {
       try {
-        await sql`
-          INSERT INTO announcement_reads (announcement_id, usuario_id)
-          VALUES (${item.id}::uuid, ${user.id}::uuid)
-          ON CONFLICT (announcement_id, usuario_id) DO NOTHING;
-        `;
+        await fetch('/api/comunicados', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            action: 'mark_read',
+            announcementId: item.id,
+          }),
+        });
         setAnnouncements((prev) =>
           prev.map((a) => (a.id === item.id ? { ...a, is_read: true } : a))
         );
@@ -189,7 +181,8 @@ export const ComunicadosView: React.FC = () => {
     if (!user) return;
     setErrorMsg(null);
 
-    const htmlContent = editorRef.current?.innerHTML?.trim() || '';
+    const rawHtmlContent = editorRef.current?.innerHTML?.trim() || '';
+    const htmlContent = DOMPurify.sanitize(rawHtmlContent);
     if (!title.trim()) {
       setErrorMsg('O título do comunicado é obrigatório.');
       return;
@@ -203,30 +196,36 @@ export const ComunicadosView: React.FC = () => {
     try {
       let savedId = editingId;
       if (editingId) {
-        await sql`
-          UPDATE announcements
-          SET title = ${title.trim()},
-              category = ${category},
-              content_html = ${htmlContent},
-              image_urls = ${JSON.stringify(imageUrls)}::jsonb,
-              notify_by_email = ${notifyByEmail},
-              updated_at = NOW()
-          WHERE id = ${editingId}::uuid;
-        `;
+        const res = await fetch('/api/comunicados', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            id: editingId,
+            title: title.trim(),
+            category,
+            contentHtml: htmlContent,
+            imageUrls,
+            notifyByEmail,
+          }),
+        });
+        if (!res.ok) throw new Error('Falha ao atualizar comunicado');
       } else {
-        const inserted = await sql`
-          INSERT INTO announcements (title, category, content_html, image_urls, notify_by_email, created_by)
-          VALUES (
-            ${title.trim()},
-            ${category},
-            ${htmlContent},
-            ${JSON.stringify(imageUrls)}::jsonb,
-            ${notifyByEmail},
-            ${user.id}::uuid
-          )
-          RETURNING id;
-        `;
-        savedId = inserted[0]?.id;
+        const res = await fetch('/api/comunicados', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            title: title.trim(),
+            category,
+            contentHtml: htmlContent,
+            imageUrls,
+            notifyByEmail,
+          }),
+        });
+        if (!res.ok) throw new Error('Falha ao publicar comunicado');
+        const data = await res.json();
+        savedId = data.id;
       }
 
       // Disparar notificação automática por e-mail se marcado
@@ -235,11 +234,11 @@ export const ComunicadosView: React.FC = () => {
           const res = await fetch('/api/notificar-comunicado', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
             body: JSON.stringify({
               announcementId: savedId,
               title: title.trim(),
               contentHtml: htmlContent,
-              authorId: user.id,
             }),
           });
           if (res.ok) {
@@ -251,11 +250,6 @@ export const ComunicadosView: React.FC = () => {
             setStatusBanner('Comunicado publicado com sucesso!');
           }
         } catch {
-          // Fallback em ambiente local sem Edge Functions: registra log de auditoria
-          await sql`
-            INSERT INTO logs_auditoria (usuario_id, acao, user_agent)
-            VALUES (${user.id}::uuid, 'comunicado_email:pendente_envio', 'frontend-fallback');
-          `;
           setStatusBanner('Comunicado publicado com sucesso!');
         }
       } else {
@@ -276,7 +270,13 @@ export const ComunicadosView: React.FC = () => {
   const handleDelete = async (id: string) => {
     if (!window.confirm('Tem certeza que deseja excluir este comunicado?')) return;
     try {
-      await sql`DELETE FROM announcements WHERE id = ${id}::uuid;`;
+      const res = await fetch('/api/comunicados', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ id }),
+      });
+      if (!res.ok) throw new Error('Falha ao excluir comunicado');
       setAnnouncements((prev) => prev.filter((a) => a.id !== id));
     } catch (err) {
       console.error('Erro ao excluir comunicado:', err);
@@ -427,7 +427,7 @@ export const ComunicadosView: React.FC = () => {
                   <div className="px-6 pb-6 pt-2 border-t border-slate-100 space-y-4">
                     <div
                       className="prose prose-sm max-w-none text-slate-700 leading-relaxed [&_a]:text-[#03889c] [&_a]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
-                      dangerouslySetInnerHTML={{ __html: item.content_html }}
+                      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(item.content_html) }}
                     />
 
                     {item.image_urls && item.image_urls.length > 0 && (

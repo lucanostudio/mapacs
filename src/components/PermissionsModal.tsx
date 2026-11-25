@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { sql } from '@/lib/neon';
 import type { User } from '@/types/auth';
 import type { PermissaoArquivo, Arquivo } from '@/types/arquivo';
 import { Shield, X, UserPlus, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
@@ -36,35 +35,24 @@ export const PermissionsModal: React.FC<PermissionsModalProps> = ({
     setError(null);
 
     try {
-      // 1. Carregar todos os usuários
-      const usersRows = await sql`
-        SELECT id, nome, email, role, ativo, created_at
-        FROM usuarios
-        WHERE ativo = true
-        ORDER BY nome ASC;
-      `;
+      const res = await fetch(`/api/permissoes?arquivoId=${encodeURIComponent(arquivo.id)}`, {
+        method: 'GET',
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Falha ao carregar permissões');
+      const data = await res.json();
 
-      const usersList: User[] = usersRows.map((r: any) => ({
+      setAllUsers((data.users || []).map((r: any) => ({
         id: r.id,
         nome: r.nome,
         email: r.email,
         role: r.role,
         ativo: r.ativo,
         created_at: r.created_at,
-      }));
-      setAllUsers(usersList);
-
-      // 2. Carregar permissões existentes deste arquivo
-      const permRows = await sql`
-        SELECT pa.id, pa.arquivo_id, pa.usuario_id, pa.pode_visualizar, pa.pode_baixar, pa.pode_editar,
-               u.nome AS usuario_nome, u.email AS usuario_email
-        FROM permissoes_arquivos pa
-        JOIN usuarios u ON u.id = pa.usuario_id
-        WHERE pa.arquivo_id = ${arquivo.id}::uuid;
-      `;
+      })));
 
       setPermissoes(
-        permRows.map((p: any) => ({
+        (data.permissoes || []).map((p: any) => ({
           id: p.id,
           arquivo_id: p.arquivo_id,
           usuario_id: p.usuario_id,
@@ -127,25 +115,16 @@ export const PermissionsModal: React.FC<PermissionsModalProps> = ({
     setError(null);
 
     try {
-      // 1. Remover permissões atuais do arquivo
-      await sql`
-        DELETE FROM permissoes_arquivos
-        WHERE arquivo_id = ${arquivo.id}::uuid;
-      `;
-
-      // 2. Inserir permissões atualizadas
-      for (const p of permissoes) {
-        await sql`
-          INSERT INTO permissoes_arquivos (arquivo_id, usuario_id, pode_visualizar, pode_baixar, pode_editar)
-          VALUES (
-            ${arquivo.id}::uuid,
-            ${p.usuario_id}::uuid,
-            ${p.pode_visualizar},
-            ${p.pode_baixar},
-            ${p.pode_editar}
-          );
-        `;
-      }
+      const res = await fetch('/api/permissoes', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          arquivoId: arquivo.id,
+          permissoes,
+        }),
+      });
+      if (!res.ok) throw new Error('Falha ao salvar permissões');
 
       onSuccess();
       onClose();

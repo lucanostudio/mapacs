@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { sql } from '@/lib/neon';
 import { downloadFile } from '@/lib/fileUtils';
 import type { Arquivo, Categoria } from '@/types/arquivo';
 import { UploadModal } from './UploadModal';
@@ -83,42 +82,15 @@ export const AcervoView: React.FC = () => {
     setLoading(true);
 
     try {
-      // 1. Carregar categorias
-      const catRows = await sql`
-        SELECT id, nome, descricao FROM categorias ORDER BY nome ASC;
-      `;
-      setCategorias(catRows.map((r: any) => ({ id: r.id, nome: r.nome, descricao: r.descricao })));
+      const res = await fetch('/api/acervo', {
+        method: 'GET',
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Falha ao carregar acervo');
+      const data = await res.json();
 
-      // 2. Carregar arquivos respeitando privilégios RLS do usuário logado
-      let filesRows: any[];
-      if (user.role === 'admin') {
-        filesRows = await sql`
-          SELECT a.*, c.nome AS categoria_nome, u.nome AS criador_nome,
-                 true AS pode_visualizar, true AS pode_baixar, true AS pode_editar
-          FROM arquivos a
-          LEFT JOIN categorias c ON c.id = a.categoria_id
-          LEFT JOIN usuarios u ON u.id = a.criado_por
-          WHERE a.is_deleted = false
-          ORDER BY a.created_at DESC;
-        `;
-      } else {
-        filesRows = await sql`
-          SELECT a.*, c.nome AS categoria_nome, u.nome AS criador_nome,
-                 COALESCE(pa.pode_visualizar, (a.criado_por = ${user.id}::uuid)) AS pode_visualizar,
-                 COALESCE(pa.pode_baixar, (a.criado_por = ${user.id}::uuid)) AS pode_baixar,
-                 COALESCE(pa.pode_editar, (a.criado_por = ${user.id}::uuid)) AS pode_editar
-          FROM arquivos a
-          LEFT JOIN categorias c ON c.id = a.categoria_id
-          LEFT JOIN usuarios u ON u.id = a.criado_por
-          LEFT JOIN permissoes_arquivos pa ON pa.arquivo_id = a.id AND pa.usuario_id = ${user.id}::uuid
-          WHERE a.is_deleted = false
-            AND (
-              a.criado_por = ${user.id}::uuid
-              OR (pa.pode_visualizar = true)
-            )
-          ORDER BY a.created_at DESC;
-        `;
-      }
+      setCategorias((data.categorias || []).map((r: any) => ({ id: r.id, nome: r.nome, descricao: r.descricao })));
+      const filesRows = data.arquivos || [];
 
       const listaArquivos: Arquivo[] = filesRows.map((r: any) => ({
         id: r.id,
@@ -189,10 +161,16 @@ export const AcervoView: React.FC = () => {
     }
 
     try {
-      await sql`
-        INSERT INTO logs_auditoria (usuario_id, arquivo_id, acao, ip_address, user_agent)
-        VALUES (${user?.id}::uuid, ${arquivo.id}::uuid, 'download', '192.168.1.10', ${navigator.userAgent});
-      `;
+      await fetch('/api/acervo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'audit',
+          arquivoId: arquivo.id,
+          acao: 'download',
+        }),
+      });
       showToast(`Download de "${arquivo.titulo}" registrado.`);
       downloadFile(arquivo.url_armazenamento, arquivo.nome_original, {
         titulo: arquivo.titulo,
@@ -211,16 +189,16 @@ export const AcervoView: React.FC = () => {
     if (!confirm(`Deseja mover o arquivo "${titulo}" para a lixeira?`)) return;
 
     try {
-      await sql`
-        UPDATE arquivos
-        SET is_deleted = true, deleted_at = NOW()
-        WHERE id = ${arquivoId}::uuid;
-      `;
-
-      await sql`
-        INSERT INTO logs_auditoria (usuario_id, arquivo_id, acao, ip_address, user_agent)
-        VALUES (${user?.id}::uuid, ${arquivoId}::uuid, 'exclusao', '192.168.1.10', ${navigator.userAgent});
-      `;
+      const res = await fetch('/api/acervo', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'soft_delete',
+          arquivoId,
+        }),
+      });
+      if (!res.ok) throw new Error('Falha ao mover arquivo para a lixeira');
 
       showToast(`Arquivo "${titulo}" movido para a lixeira.`);
       await loadAcervo();

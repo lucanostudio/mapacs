@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { ShieldCheck, Lock, Mail, AlertCircle, ArrowRight, KeyRound } from 'lucide-react';
+import { ShieldCheck, Lock, Mail, AlertCircle, ArrowRight } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
-  const [useTwoFactor, setUseTwoFactor] = useState(false);
-  const [twoFactorCode, setTwoFactorCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -15,12 +13,6 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     setError(null);
     setLoading(true);
-
-    if (useTwoFactor && !twoFactorCode) {
-      setError('Por favor, informe o código do autenticador (2FA).');
-      setLoading(false);
-      return;
-    }
 
     const res = await login(email, senha);
     if (!res.success) {
@@ -116,34 +108,6 @@ export const LoginPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Opção 2FA */}
-            <div className="pt-1">
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={useTwoFactor}
-                  onChange={(e) => setUseTwoFactor(e.target.checked)}
-                  className="rounded bg-[#00224f] border-[#57a0ff] text-[#f49c0e] focus:ring-[#f49c0e] w-4 h-4 cursor-pointer"
-                />
-                <span className="text-xs text-[#eef5fe] flex items-center gap-1.5 font-semibold">
-                  <KeyRound className="w-3.5 h-3.5 text-[#f49c0e]" /> Autenticação em dois fatores (2FA)
-                </span>
-              </label>
-
-              {useTwoFactor && (
-                <div className="mt-3">
-                  <input
-                    type="text"
-                    value={twoFactorCode}
-                    onChange={(e) => setTwoFactorCode(e.target.value)}
-                    placeholder="Código 2FA de 6 dígitos"
-                    maxLength={6}
-                    className="w-full bg-[#00224f] border border-[#f49c0e] rounded-xl px-4 py-2 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#f49c0e] text-xs tracking-widest text-center font-bold"
-                  />
-                </div>
-              )}
-            </div>
-
             {/* Botão de Entrar com Acento Laranja (#ff8b00 / #f49c0e) para Destaque */}
             <button
               type="submit"
@@ -161,42 +125,43 @@ export const LoginPage: React.FC = () => {
             </button>
           </form>
 
-          {/* Barra de Acessos Rápidos com Cores Secundárias */}
-          <div className="mt-6 pt-5 border-t border-[#57a0ff]/30 text-xs">
-            <p className="font-bold text-[#eef5fe] mb-2.5 flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-[#57a0ff]" /> Acessos Rápidos de Demonstração (RBAC):
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <button
-                type="button"
-                onClick={() => handleFillDemo('admin@antigravity.io', 'Admin@2026')}
-                className="py-2 px-2 bg-[#910113] hover:bg-[#681726] text-white border border-white/20 rounded-xl transition text-center font-bold text-[11px] shadow-sm cursor-pointer"
-              >
-                Admin
-              </button>
-              <button
-                type="button"
-                onClick={() => handleFillDemo('carlos.editor@antigravity.io', 'Editor@2026')}
-                className="py-2 px-2 bg-[#03889c] hover:bg-[#026c7c] text-white border border-white/20 rounded-xl transition text-center font-bold text-[11px] shadow-sm cursor-pointer"
-              >
-                Editor
-              </button>
-              <button
-                type="button"
-                onClick={() => handleFillDemo('lucas.colaborador@antigravity.io', 'Colaborador@2026')}
-                className="py-2 px-2 bg-[#f49c0e] hover:bg-[#d9890b] text-[#010101] border border-white/20 rounded-xl transition text-center font-bold text-[11px] shadow-sm cursor-pointer"
-              >
-                Colaborador
-              </button>
-              <button
-                type="button"
-                onClick={() => handleFillDemo('mariana.leitor@antigravity.io', 'Leitor@2026')}
-                className="py-2 px-2 bg-[#2f6746] hover:bg-[#245037] text-white border border-white/20 rounded-xl transition text-center font-bold text-[11px] shadow-sm cursor-pointer"
-              >
-                Leitor
-              </button>
+          {import.meta.env.DEV && (
+            <div className="mt-6 pt-5 border-t border-[#57a0ff]/30 text-xs">
+              <p className="font-bold text-[#eef5fe] mb-2.5 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-[#57a0ff]" /> Acessos Rápidos de Demonstração (RBAC):
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleFillDemo('admin@antigravity.io', 'Admin@2026')}
+                  className="py-2 px-2 bg-[#910113] hover:bg-[#681726] text-white border border-white/20 rounded-xl transition text-center font-bold text-[11px] shadow-sm cursor-pointer"
+                >
+                  Admin
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleFillDemo('carlos.editor@antigravity.io', 'Editor@2026')}
+                  className="py-2 px-2 bg-[#03889c] hover:bg-[#026c7c] text-white border border-white/20 rounded-xl transition text-center font-bold text-[11px] shadow-sm cursor-pointer"
+                >
+                  Editor
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleFillDemo('lucas.colaborador@antigravity.io', 'Colaborador@2026')}
+                  className="py-2 px-2 bg-[#f49c0e] hover:bg-[#d9890b] text-[#010101] border border-white/20 rounded-xl transition text-center font-bold text-[11px] shadow-sm cursor-pointer"
+                >
+                  Colaborador
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleFillDemo('mariana.leitor@antigravity.io', 'Leitor@2026')}
+                  className="py-2 px-2 bg-[#2f6746] hover:bg-[#245037] text-white border border-white/20 rounded-xl transition text-center font-bold text-[11px] shadow-sm cursor-pointer"
+                >
+                  Leitor
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Rodapé de Segurança */}

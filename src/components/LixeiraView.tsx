@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { sql } from '@/lib/neon';
 import type { Arquivo } from '@/types/arquivo';
 import {
   Trash2,
@@ -33,17 +32,15 @@ export const LixeiraView: React.FC = () => {
   const loadLixeira = async () => {
     setLoading(true);
     try {
-      const rows = await sql`
-        SELECT a.*, c.nome AS categoria_nome, u.nome AS criador_nome
-        FROM arquivos a
-        LEFT JOIN categorias c ON c.id = a.categoria_id
-        LEFT JOIN usuarios u ON u.id = a.criado_por
-        WHERE a.is_deleted = true
-        ORDER BY a.deleted_at DESC;
-      `;
+      const res = await fetch('/api/lixeira', {
+        method: 'GET',
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Falha ao carregar lixeira');
+      const data = await res.json();
 
       setArquivosDeletados(
-        rows.map((r: any) => ({
+        (data.arquivos || []).map((r: any) => ({
           id: r.id,
           titulo: r.titulo,
           descricao: r.descricao,
@@ -84,16 +81,13 @@ export const LixeiraView: React.FC = () => {
     if (!confirm(`Deseja restaurar o arquivo "${arquivo.titulo}" para o acervo ativo?`)) return;
 
     try {
-      await sql`
-        UPDATE arquivos
-        SET is_deleted = false, deleted_at = NULL
-        WHERE id = ${arquivo.id}::uuid;
-      `;
-
-      await sql`
-        INSERT INTO logs_auditoria (usuario_id, arquivo_id, acao, ip_address, user_agent)
-        VALUES (${user?.id}::uuid, ${arquivo.id}::uuid, 'restauracao', '192.168.1.10', ${navigator.userAgent});
-      `;
+      const res = await fetch('/api/lixeira', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ arquivoId: arquivo.id }),
+      });
+      if (!res.ok) throw new Error('Falha ao restaurar arquivo');
 
       showToast(`Arquivo "${arquivo.titulo}" restaurado com sucesso!`);
       await loadLixeira();
@@ -118,15 +112,13 @@ export const LixeiraView: React.FC = () => {
     }
 
     try {
-      await sql`
-        DELETE FROM arquivos
-        WHERE id = ${arquivo.id}::uuid;
-      `;
-
-      await sql`
-        INSERT INTO logs_auditoria (usuario_id, acao, ip_address, user_agent)
-        VALUES (${user?.id}::uuid, 'expurgo_definitivo', '192.168.1.10', ${navigator.userAgent});
-      `;
+      const res = await fetch('/api/lixeira', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ arquivoId: arquivo.id }),
+      });
+      if (!res.ok) throw new Error('Falha ao purgar arquivo');
 
       showToast(`Arquivo "${arquivo.titulo}" expurgado definitivamente.`);
       await loadLixeira();

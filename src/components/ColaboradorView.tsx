@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { sql } from '@/lib/neon';
 import {
   Clock,
   Receipt,
@@ -58,12 +57,13 @@ export const ColaboradorView: React.FC<ColaboradorViewProps> = ({ onNavigateToCo
   const loadLinks = async () => {
     setLoading(true);
     try {
-      const rows = await sql`
-        SELECT id, slug, label, icon_name, target_url, sort_order, updated_at
-        FROM collaborator_links
-        ORDER BY sort_order ASC;
-      `;
-      setLinks(rows as CollaboratorLink[]);
+      const res = await fetch('/api/colaborador', {
+        method: 'GET',
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Falha ao carregar links');
+      const data = await res.json();
+      setLinks((data.links || []) as CollaboratorLink[]);
     } catch (err) {
       console.error('Erro ao carregar links do colaborador:', err);
     } finally {
@@ -109,16 +109,13 @@ export const ColaboradorView: React.FC<ColaboradorViewProps> = ({ onNavigateToCo
 
     setSaving(true);
     try {
-      for (const item of editingLinks) {
-        await sql`
-          UPDATE collaborator_links
-          SET label = ${item.label.trim()},
-              target_url = ${item.target_url.trim()},
-              updated_by = ${user?.id || null}::uuid,
-              updated_at = NOW()
-          WHERE id = ${item.id}::uuid;
-        `;
-      }
+      const res = await fetch('/api/colaborador', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ links: editingLinks }),
+      });
+      if (!res.ok) throw new Error('Erro ao salvar links');
       await loadLinks();
       setSuccessMsg('Links atualizados com sucesso!');
       setTimeout(() => {

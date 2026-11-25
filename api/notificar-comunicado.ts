@@ -1,4 +1,4 @@
-import { neon } from '@neondatabase/serverless';
+import { escapeHtml, getClientIp, getSql, jsonResponse, requireAuth } from './_lib/security';
 
 export const config = {
   runtime: 'edge',
@@ -6,33 +6,29 @@ export const config = {
 
 export default async function handler(req: Request) {
   if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-      status: 405,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return jsonResponse({ error: 'Method not allowed' }, 405);
   }
 
+  const auth = await requireAuth(req, ['admin', 'editor']);
+  if ('errorResponse' in auth) return auth.errorResponse;
+
   try {
-    const { announcementId, title, contentHtml, authorId } = await req.json();
+    const { announcementId, title, contentHtml } = await req.json();
 
     if (!announcementId || !title) {
-      return new Response(JSON.stringify({ error: 'Dados obrigatórios ausentes.' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return jsonResponse({ error: 'Dados obrigatórios ausentes.' }, 400);
     }
 
-    const databaseUrl = process.env.VITE_DATABASE_URL || process.env.DATABASE_URL;
-    if (!databaseUrl) {
-      return new Response(JSON.stringify({ error: 'DATABASE_URL não configurada.' }), {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' },
-      });
+    const sql = getSql();
+
+    // Verificar se o comunicado realmente existe no banco
+    const existing = await sql`
+      SELECT id FROM announcements WHERE id = ${announcementId}::uuid LIMIT 1;
+    `;
+    if (!existing || existing.length === 0) {
+      return jsonResponse({ error: 'Comunicado não encontrado.' }, 404);
     }
 
-    const sql = neon(databaseUrl);
-
-    // Consultar todos os usuários ativos do perfil COLABORADOR
     const colaboradores = await sql`
       SELECT id, nome, email
       FROM usuarios
@@ -40,12 +36,15 @@ export default async function handler(req: Request) {
     `;
 
     const emails = colaboradores.map((c: any) => c.email).filter(Boolean);
-    const subject = `[Novo Comunicado] ${title}`;
-    const plainSummary = (contentHtml || '')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 280);
+    const safeTitle = escapeHtml(String(title).trim());
+    const subject = `[Novo Comunicado] ${String(title).trim()}`;
+    const plainSummary = escapeHtml(
+      String(contentHtml || '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 280)
+    );
 
     let dispatchStatus = 'simulado_sem_provedor';
 
@@ -66,10 +65,10 @@ export default async function handler(req: Request) {
           subject,
           html: `
             <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b;">
-              <h2 style="color: #013375;">${title}</h2>
+              <h2 style="color: #013375;">${safeTitle}</h2>
               <p>${plainSummary}${plainSummary.length >= 280 ? '...' : ''}</p>
               <p style="margin-top: 24px;">
-                <a href="${appUrl}" style="background: #013375; color: #ffffff; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: bold;">
+                <a href="${escapeHtml(appUrl)}" style="background: #013375; color: #ffffff; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: bold;">
                   Acessar Comunicado Completo
                 </a>
               </p>
@@ -81,36 +80,24 @@ export default async function handler(req: Request) {
       dispatchStatus = res.ok ? 'enviado' : `erro_provedor_${res.status}`;
     }
 
-    // Registrar em logs_auditoria para rastreabilidade do Administrador
-    if (authorId) {
-      await sql`
-        INSERT INTO logs_auditoria (usuario_id, acao, user_agent)
-        VALUES (
-          ${authorId}::uuid,
-          ${`comunicado_email:${dispatchStatus}:${emails.length}_destinatarios`},
-          'api/notificar-comunicado'
-        );
-      `;
-    }
+    await sql`
+      INSERT INTO logs_auditoria (usuario_id, acao, ip_address, user_agent)
+      VALUES (
+        ${auth.user.id}::uuid,
+        ${`comunicado_email:${dispatchStatus}:${emails.length}_destinatarios`},
+        ${getClientIp(req)},
+        'api/notificar-comunicado'
+      );
+    `;
 
-    return new Response(
-      JSON.stringify({
-        success: true,
-        recipientsCount: emails.length,
-        status: dispatchStatus,
-        subject,
-      }),
-      {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }
-    );
+    return jsonResponse({
+      success: true,
+      recipientsCount: emails.length,
+      status: dispatchStatus,
+      subject,
+    });
   } catch (err: any) {
     console.error('Erro em /api/notificar-comunicado:', err);
-    return new Response(JSON.stringify({ error: err?.message || 'Erro interno' }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return jsonResponse({ error: err?.message || 'Erro interno' }, 500);
   }
 }
-

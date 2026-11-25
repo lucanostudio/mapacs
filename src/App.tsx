@@ -87,11 +87,35 @@ const AppContent: React.FC = () => {
 
       {currentTab === 'comunicados' && user.role !== 'leitor' && <ComunicadosView />}
 
-      {currentTab === 'usuarios' && <UsersManagementPage />}
+      {currentTab === 'usuarios' && user.role !== 'admin' && (
+        <div className="bg-white border border-red-200 rounded-3xl p-10 text-center shadow-xs">
+          <div className="w-16 h-16 bg-red-50 text-red-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+            <Lock className="w-8 h-8" />
+          </div>
+          <h2 className="text-xl font-extrabold text-red-700">403 Forbidden — Acesso Negado</h2>
+          <p className="text-xs text-slate-500 max-w-md mx-auto mt-2">
+            Apenas administradores podem gerenciar usuários.
+          </p>
+        </div>
+      )}
 
-      {currentTab === 'lixeira' && <LixeiraView />}
+      {currentTab === 'usuarios' && user.role === 'admin' && <UsersManagementPage />}
 
-      {currentTab === 'categorias' && (
+      {currentTab === 'lixeira' && (user.role === 'admin' || user.role === 'editor') ? (
+        <LixeiraView />
+      ) : currentTab === 'lixeira' ? (
+        <div className="bg-white border border-red-200 rounded-3xl p-10 text-center shadow-xs">
+          <div className="w-16 h-16 bg-red-50 text-red-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+            <Lock className="w-8 h-8" />
+          </div>
+          <h2 className="text-xl font-extrabold text-red-700">403 Forbidden — Acesso Negado</h2>
+          <p className="text-xs text-slate-500 max-w-md mx-auto mt-2">
+            Seu perfil ({user.role}) não possui permissão para acessar a lixeira.
+          </p>
+        </div>
+      ) : null}
+
+      {currentTab === 'categorias' && (user.role === 'admin' || user.role === 'editor') && (
         <div className="bg-white border border-[#013375]/10 rounded-3xl p-10 text-center shadow-xs">
           <div className="w-16 h-16 bg-[#03889c]/10 text-[#03889c] rounded-2xl flex items-center justify-center mx-auto mb-4">
             <FolderTree className="w-8 h-8" />
@@ -103,7 +127,7 @@ const AppContent: React.FC = () => {
         </div>
       )}
 
-      {currentTab === 'auditoria' && (
+      {currentTab === 'auditoria' && user.role === 'admin' && (
         <div className="bg-white border border-[#013375]/10 rounded-3xl p-10 text-center shadow-xs">
           <div className="w-16 h-16 bg-[#2f6746]/10 text-[#2f6746] rounded-2xl flex items-center justify-center mx-auto mb-4">
             <ShieldAlert className="w-8 h-8" />

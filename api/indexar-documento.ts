@@ -1,4 +1,5 @@
 import { GoogleGenerativeAI, SchemaType } from '@google/generative-ai';
+import { getSessionUserFromCookieHeader } from './_lib/security';
 
 // Definição do formato do retorno conforme as regras do prompt 6
 export interface IndexacaoResponse {
@@ -14,6 +15,7 @@ export interface IndexacaoResponse {
 interface VercelRequest {
   method?: string;
   body?: any;
+  headers?: Record<string, string | string[] | undefined>;
 }
 
 interface VercelResponse {
@@ -39,16 +41,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
+  const rawCookie = req.headers?.cookie;
+  const cookieHeader = Array.isArray(rawCookie) ? rawCookie.join('; ') : rawCookie;
+  const sessionUser = await getSessionUserFromCookieHeader(cookieHeader).catch(() => null);
+  if (!sessionUser) {
+    return res.status(401).json({ error: 'Não autenticado.' });
+  }
+  if (sessionUser.role !== 'admin' && sessionUser.role !== 'editor') {
+    return res.status(403).json({ error: 'Acesso negado para o seu perfil.' });
+  }
+
   const { conteudo_documento, nome_arquivo } = req.body || {};
 
-  const textoFinal = (conteudo_documento || nome_arquivo || '').trim();
+  const textoFinal = String(conteudo_documento || nome_arquivo || '').trim().slice(0, 15000);
   if (!textoFinal) {
     return res.status(400).json({
       error: 'Parâmetro obrigatório ausente: forneça conteudo_documento ou nome_arquivo.',
     });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY;
 
   if (!apiKey) {
     console.warn('[Serverless /api/indexar-documento] GEMINI_API_KEY não configurada no servidor. Retornando inferência estruturada de contingência.');

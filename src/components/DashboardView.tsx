@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { sql } from '@/lib/neon';
 import { 
   FolderArchive, 
   Download, 
@@ -91,141 +90,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setLoading(true);
 
     try {
-      // 1. Total de Arquivos Acessíveis e Bytes (com base no RLS / Role do usuário)
-      let arquivosRows: any[];
-      if (user.role === 'admin') {
-        arquivosRows = await sql`
-          SELECT COUNT(*)::int AS count, COALESCE(SUM(tamanho_bytes), 0)::bigint AS total_bytes
-          FROM arquivos
-          WHERE is_deleted = false;
-        `;
-      } else {
-        arquivosRows = await sql`
-          SELECT COUNT(*)::int AS count, COALESCE(SUM(tamanho_bytes), 0)::bigint AS total_bytes
-          FROM arquivos a
-          WHERE a.is_deleted = false
-            AND (
-              a.criado_por = ${user.id}::uuid
-              OR EXISTS (
-                SELECT 1 FROM permissoes_arquivos pa
-                WHERE pa.arquivo_id = a.id
-                  AND pa.usuario_id = ${user.id}::uuid
-                  AND pa.pode_visualizar = true
-              )
-            );
-        `;
-      }
-
-      // 2. Downloads e Visualizações na Semana
-      const statsWeek = await sql`
-        SELECT 
-          COUNT(CASE WHEN acao = 'download' THEN 1 END)::int AS downloads_semana,
-          COUNT(CASE WHEN acao = 'visualizacao' THEN 1 END)::int AS visualizacoes_semana
-        FROM logs_auditoria
-        WHERE created_at >= NOW() - INTERVAL '7 days';
-      `;
-
-      // 3. Documentos Mais Populares (Ranking de downloads e visualizações)
-      let rankingRows: any[];
-      if (user.role === 'admin') {
-        rankingRows = await sql`
-          SELECT 
-            a.id, a.titulo, a.nome_original, a.extensao, a.tipo_mime, 
-            a.is_confidencial, a.versao_atual,
-            c.nome AS categoria_nome,
-            (SELECT COUNT(*)::int FROM logs_auditoria WHERE arquivo_id = a.id AND acao = 'download') AS downloads_count,
-            (SELECT COUNT(*)::int FROM logs_auditoria WHERE arquivo_id = a.id AND acao = 'visualizacao') AS visualizacoes_count
-          FROM arquivos a
-          LEFT JOIN categorias c ON c.id = a.categoria_id
-          WHERE a.is_deleted = false
-          ORDER BY (downloads_count * 2 + visualizacoes_count) DESC
-          LIMIT 5;
-        `;
-      } else {
-        rankingRows = await sql`
-          SELECT 
-            a.id, a.titulo, a.nome_original, a.extensao, a.tipo_mime, 
-            a.is_confidencial, a.versao_atual,
-            c.nome AS categoria_nome,
-            (SELECT COUNT(*)::int FROM logs_auditoria WHERE arquivo_id = a.id AND acao = 'download') AS downloads_count,
-            (SELECT COUNT(*)::int FROM logs_auditoria WHERE arquivo_id = a.id AND acao = 'visualizacao') AS visualizacoes_count
-          FROM arquivos a
-          LEFT JOIN categorias c ON c.id = a.categoria_id
-          WHERE a.is_deleted = false
-            AND (
-              a.criado_por = ${user.id}::uuid
-              OR EXISTS (
-                SELECT 1 FROM permissoes_arquivos pa
-                WHERE pa.arquivo_id = a.id
-                  AND pa.usuario_id = ${user.id}::uuid
-                  AND pa.pode_visualizar = true
-              )
-            )
-          ORDER BY (downloads_count * 2 + visualizacoes_count) DESC
-          LIMIT 5;
-        `;
-      }
-
-      // 4. Feed de Atividades Recentes
-      let logsRows: any[] = [];
-      if (user.role === 'admin' || user.role === 'editor') {
-        logsRows = await sql`
-          SELECT 
-            l.id, l.acao, l.created_at,
-            COALESCE(u.nome, 'Usuário Convidado') AS usuario_nome,
-            a.titulo AS arquivo_titulo
-          FROM logs_auditoria l
-          LEFT JOIN usuarios u ON u.id = l.usuario_id
-          LEFT JOIN arquivos a ON a.id = l.arquivo_id
-          ORDER BY l.created_at DESC
-          LIMIT 6;
-        `;
-      }
-
-      setStats({
-        totalArquivos: arquivosRows[0]?.count || 0,
-        totalBytes: Number(arquivosRows[0]?.total_bytes || 0),
-        downloadsSemana: statsWeek[0]?.downloads_semana || 0,
-        visualizacoesSemana: statsWeek[0]?.visualizacoes_semana || 0,
+      const res = await fetch('/api/dashboard', {
+        method: 'GET',
+        credentials: 'include',
       });
+      if (!res.ok) throw new Error('Falha ao carregar dashboard');
+      const data = await res.json();
 
-      setPopularFiles(rankingRows.map((r: any) => ({
-        id: r.id,
-        titulo: r.titulo,
-        nome_original: r.nome_original,
-        extensao: r.extensao,
-        tipo_mime: r.tipo_mime,
-        categoria_nome: r.categoria_nome,
-        downloads_count: r.downloads_count,
-        visualizacoes_count: r.visualizacoes_count,
-        is_confidencial: r.is_confidencial,
-        versao_atual: r.versao_atual,
-      })));
-
-      setActivities(logsRows.map((r: any) => ({
-        id: r.id,
-        usuario_nome: r.usuario_nome,
-        arquivo_titulo: r.arquivo_titulo,
-        acao: r.acao,
-        created_at: r.created_at,
-      })));
-
-      // 4. Comunicados não lidos (para Colaborador, Editor e Admin)
-      if (user.role !== 'leitor') {
-        try {
-          const unreadRows = await sql`
-            SELECT COUNT(*)::int AS count
-            FROM announcements a
-            WHERE NOT EXISTS (
-              SELECT 1 FROM announcement_reads ar
-              WHERE ar.announcement_id = a.id AND ar.usuario_id = ${user.id}::uuid
-            );
-          `;
-          setUnreadCount(unreadRows[0]?.count || 0);
-        } catch {
-          setUnreadCount(0);
-        }
-      }
+      setStats(data.stats || {
+        totalArquivos: 0,
+        totalBytes: 0,
+        downloadsSemana: 0,
+        visualizacoesSemana: 0,
+      });
+      setPopularFiles(data.popularFiles || []);
+      setActivities(data.activities || []);
+      setUnreadCount(data.unreadCount || 0);
     } catch (err) {
       console.error('Erro ao carregar métricas do dashboard:', err);
     } finally {

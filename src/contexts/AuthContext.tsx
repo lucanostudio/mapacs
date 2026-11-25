@@ -1,12 +1,11 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { User, UserRole } from '@/types/auth';
-import { sql } from '@/lib/neon';
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
   login: (email: string, senha: string) => Promise<{ success: boolean; error?: string }>;
-  logout: () => void;
+  logout: () => Promise<void>;
   updateUserRole: (userId: string, newRole: UserRole) => Promise<boolean>;
   toggleUserStatus: (userId: string, ativo: boolean) => Promise<boolean>;
   createUser: (nome: string, email: string, role: UserRole, senha: string) => Promise<{ success: boolean; error?: string }>;
@@ -20,16 +19,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Carregar sessão salva no localStorage
-    const saved = localStorage.getItem('antigravity_user');
-    if (saved) {
+    // Validar sessão atual via cookie HttpOnly no servidor
+    const checkSession = async () => {
       try {
-        setUser(JSON.parse(saved));
-      } catch (e) {
-        localStorage.removeItem('antigravity_user');
+        const res = await fetch('/api/auth', {
+          method: 'GET',
+          credentials: 'include',
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setUser(data.user || null);
+        } else {
+          setUser(null);
+        }
+      } catch {
+        setUser(null);
+      } finally {
+        setLoading(false);
       }
-    }
-    setLoading(false);
+    };
+    checkSession();
   }, []);
 
   const login = async (email: string, senha: string) => {
@@ -42,72 +51,54 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { success: false, error: 'A senha deve ter no mínimo 9 caracteres.' };
       }
 
-      // Validar usuário e hash da senha diretamente no Neon com crypt
-      const rows = await sql`
-        SELECT id, nome, email, role, ativo, created_at
-        FROM usuarios
-        WHERE email = ${email.trim().toLowerCase()}
-          AND ativo = true
-          AND (senha_hash = crypt(${senha}, senha_hash) OR senha_hash IS NULL)
-        LIMIT 1;
-      `;
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'login',
+          email: email.trim().toLowerCase(),
+          senha,
+        }),
+      });
 
-      if (!rows || rows.length === 0) {
-        return { success: false, error: 'E-mail ou senha incorretos, ou usuário inativo.' };
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return { success: false, error: data.error || 'E-mail ou senha incorretos, ou usuário inativo.' };
       }
 
-      const userData: User = {
-        id: rows[0].id,
-        nome: rows[0].nome,
-        email: rows[0].email,
-        role: rows[0].role as UserRole,
-        ativo: rows[0].ativo,
-        created_at: rows[0].created_at,
-      };
-
-      setUser(userData);
-      localStorage.setItem('antigravity_user', JSON.stringify(userData));
-
-      // Registrar log de auditoria do login
-      try {
-        await sql`
-          INSERT INTO logs_auditoria (usuario_id, acao, user_agent)
-          VALUES (${userData.id}, 'login', ${navigator.userAgent});
-        `;
-      } catch (err) {
-        console.warn('Falha ao gravar log de auditoria', err);
-      }
-
+      setUser(data.user);
       return { success: true };
     } catch (err: any) {
       console.error('Erro no login:', err);
-      return { success: false, error: 'Erro de conexão com o banco de dados. Tente novamente.' };
+      return { success: false, error: 'Erro de conexão com o servidor. Tente novamente.' };
     }
   };
 
-  const logout = () => {
-    if (user) {
-      try {
-        sql`
-          INSERT INTO logs_auditoria (usuario_id, acao, user_agent)
-          VALUES (${user.id}, 'logout', ${navigator.userAgent});
-        `;
-      } catch (e) {
-        // Ignora erro no logout
-      }
+  const logout = async () => {
+    try {
+      await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ action: 'logout' }),
+      });
+    } catch {
+      // Ignora erro no logout
+    } finally {
+      setUser(null);
     }
-    setUser(null);
-    localStorage.removeItem('antigravity_user');
   };
 
   const listUsers = async (): Promise<User[]> => {
     try {
-      const rows = await sql`
-        SELECT id, nome, email, role, ativo, created_at
-        FROM usuarios
-        ORDER BY created_at DESC;
-      `;
-      return rows.map((r: any) => ({
+      const res = await fetch('/api/users', {
+        method: 'GET',
+        credentials: 'include',
+      });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return (data.users || []).map((r: any) => ({
         id: r.id,
         nome: r.nome,
         email: r.email,
@@ -123,12 +114,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const updateUserRole = async (userId: string, newRole: UserRole): Promise<boolean> => {
     try {
-      await sql`
-        UPDATE usuarios
-        SET role = ${newRole}::user_role
-        WHERE id = ${userId}::uuid;
-      `;
-      return true;
+      const res = await fetch('/api/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ userId, newRole }),
+      });
+      return res.ok;
     } catch (err) {
       console.error('Erro ao atualizar papel do usuário:', err);
       return false;
@@ -137,12 +129,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const toggleUserStatus = async (userId: string, ativo: boolean): Promise<boolean> => {
     try {
-      await sql`
-        UPDATE usuarios
-        SET ativo = ${ativo}
-        WHERE id = ${userId}::uuid;
-      `;
-      return true;
+      const res = await fetch('/api/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ userId, ativo }),
+      });
+      return res.ok;
     } catch (err) {
       console.error('Erro ao alternar status do usuário:', err);
       return false;
@@ -158,23 +151,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { success: false, error: 'A senha deve conter pelo menos 9 caracteres.' };
       }
 
-      await sql`
-        INSERT INTO usuarios (nome, email, role, ativo, senha_hash)
-        VALUES (
-          ${nome.trim()}, 
-          ${email.trim().toLowerCase()}, 
-          ${role}::user_role, 
-          true, 
-          crypt(${senha}, gen_salt('bf'))
-        );
-      `;
+      const res = await fetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          nome: nome.trim(),
+          email: email.trim().toLowerCase(),
+          role,
+          senha,
+        }),
+      });
 
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return { success: false, error: data.error || 'Não foi possível cadastrar o usuário.' };
+      }
       return { success: true };
     } catch (err: any) {
       console.error('Erro ao criar usuário:', err);
-      if (err.message && err.message.includes('unique')) {
-        return { success: false, error: 'Este e-mail já está cadastrado no sistema.' };
-      }
       return { success: false, error: 'Não foi possível cadastrar o usuário.' };
     }
   };
@@ -204,4 +199,3 @@ export const useAuth = () => {
   }
   return context;
 };
-

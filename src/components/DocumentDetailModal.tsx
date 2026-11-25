@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { sql } from '@/lib/neon';
 import { indexarDocumentoComIA } from '@/lib/gemini';
 import { downloadFile, fileToDataUrl } from '@/lib/fileUtils';
 import type { Arquivo } from '@/types/arquivo';
@@ -131,21 +130,21 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
     if (!arquivo || !user) return;
     setSavingEdit(true);
     try {
-      await sql`
-        UPDATE arquivos
-        SET descricao = ${editDescricao.trim() || null},
-            departamento = ${editDepartamento.trim() || null},
-            ano_publicacao = ${editAno},
-            status = ${editStatus},
-            tags = ${editTags},
-            updated_at = NOW()
-        WHERE id = ${arquivo.id}::uuid;
-      `;
-
-      await sql`
-        INSERT INTO logs_auditoria (usuario_id, arquivo_id, acao, ip_address, user_agent)
-        VALUES (${user.id}::uuid, ${arquivo.id}::uuid, 'atualizacao_metadados_ia', '192.168.1.10', ${navigator.userAgent});
-      `;
+      const res = await fetch('/api/acervo', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'update_metadata',
+          arquivoId: arquivo.id,
+          descricao: editDescricao.trim() || null,
+          departamento: editDepartamento.trim() || null,
+          anoPublicacao: editAno,
+          status: editStatus,
+          tags: editTags,
+        }),
+      });
+      if (!res.ok) throw new Error('Falha ao atualizar metadados');
 
       setIsEditing(false);
       onUpdated();
@@ -181,10 +180,16 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
   const registrarLogVisualizacao = async () => {
     if (!arquivo || !user) return;
     try {
-      await sql`
-        INSERT INTO logs_auditoria (usuario_id, arquivo_id, acao, ip_address, user_agent)
-        VALUES (${user.id}::uuid, ${arquivo.id}::uuid, 'visualizacao', '192.168.1.10', ${navigator.userAgent});
-      `;
+      await fetch('/api/acervo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'audit',
+          arquivoId: arquivo.id,
+          acao: 'visualizacao',
+        }),
+      });
     } catch (e) {
       console.warn('Erro ao registrar log de visualização:', e);
     }
@@ -194,15 +199,14 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
     if (!arquivo) return;
     setLoadingVersions(true);
     try {
-      const rows = await sql`
-        SELECT va.*, u.nome AS criador_nome
-        FROM versoes_arquivos va
-        LEFT JOIN usuarios u ON u.id = va.criado_por
-        WHERE va.arquivo_id = ${arquivo.id}::uuid
-        ORDER BY va.versao DESC;
-      `;
+      const res = await fetch(`/api/arquivo-detalhes?arquivoId=${encodeURIComponent(arquivo.id)}`, {
+        method: 'GET',
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Falha ao carregar versões');
+      const data = await res.json();
       setVersoes(
-        rows.map((r: any) => ({
+        (data.versoes || []).map((r: any) => ({
           id: r.id,
           versao: r.versao,
           url_armazenamento: r.url_armazenamento,
@@ -228,10 +232,16 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
     }
 
     try {
-      await sql`
-        INSERT INTO logs_auditoria (usuario_id, arquivo_id, acao, ip_address, user_agent)
-        VALUES (${user?.id}::uuid, ${arquivo.id}::uuid, 'download', '192.168.1.10', ${navigator.userAgent});
-      `;
+      await fetch('/api/acervo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'audit',
+          arquivoId: arquivo.id,
+          acao: 'download',
+        }),
+      });
       downloadFile(arquivo.url_armazenamento, arquivo.nome_original, {
         titulo: arquivo.titulo,
         autor: arquivo.autor,
@@ -249,43 +259,25 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
     setUploadingVersion(true);
 
     try {
-      const novaVersaoNum = arquivo.versao_atual + 1;
       const fakeUrl = await fileToDataUrl(file);
-
-      // 1. Inserir na tabela de versões
-      await sql`
-        INSERT INTO versoes_arquivos (
-          arquivo_id, versao, url_armazenamento, tamanho_bytes, notas_alteracao, criado_por
-        ) VALUES (
-          ${arquivo.id}::uuid,
-          ${novaVersaoNum},
-          ${fakeUrl},
-          ${file.size},
-          ${newVersionNotes.trim() || `Atualização v${novaVersaoNum}.0`},
-          ${user.id}::uuid
-        );
-      `;
-
-      // 2. Atualizar versão_atual na tabela principal
-      await sql`
-        UPDATE arquivos
-        SET versao_atual = ${novaVersaoNum},
-            tamanho_bytes = ${file.size},
-            url_armazenamento = ${fakeUrl},
-            updated_at = NOW()
-        WHERE id = ${arquivo.id}::uuid;
-      `;
-
-      // 3. Log de auditoria
-      await sql`
-        INSERT INTO logs_auditoria (usuario_id, arquivo_id, acao, ip_address, user_agent)
-        VALUES (${user.id}::uuid, ${arquivo.id}::uuid, 'upload_versao', '192.168.1.10', ${navigator.userAgent});
-      `;
+      const res = await fetch('/api/arquivo-detalhes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          arquivoId: arquivo.id,
+          urlArmazenamento: fakeUrl,
+          tamanhoBytes: file.size,
+          notasAlteracao: newVersionNotes.trim() || undefined,
+        }),
+      });
+      if (!res.ok) throw new Error('Erro ao enviar nova versão');
+      const data = await res.json();
 
       setNewVersionNotes('');
       await loadVersoes();
       onUpdated();
-      alert(`Nova versão v${novaVersaoNum}.0 adicionada com sucesso!`);
+      alert(`Nova versão v${data.versao}.0 adicionada com sucesso!`);
     } catch (err) {
       console.error('Erro ao enviar nova versão:', err);
       alert('Não foi possível enviar a nova versão.');
@@ -299,19 +291,16 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
     if (!confirm(`Deseja restaurar a versão v${versaoItem.versao}.0 como ativa?`)) return;
 
     try {
-      await sql`
-        UPDATE arquivos
-        SET versao_atual = ${versaoItem.versao},
-            tamanho_bytes = ${versaoItem.tamanho_bytes},
-            url_armazenamento = ${versaoItem.url_armazenamento},
-            updated_at = NOW()
-        WHERE id = ${arquivo.id}::uuid;
-      `;
-
-      await sql`
-        INSERT INTO logs_auditoria (usuario_id, arquivo_id, acao, ip_address, user_agent)
-        VALUES (${user.id}::uuid, ${arquivo.id}::uuid, 'restauracao_versao', '192.168.1.10', ${navigator.userAgent});
-      `;
+      const res = await fetch('/api/arquivo-detalhes', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          arquivoId: arquivo.id,
+          versaoId: versaoItem.id,
+        }),
+      });
+      if (!res.ok) throw new Error('Erro ao restaurar versão');
 
       onUpdated();
       alert(`Versão v${versaoItem.versao}.0 restaurada como ativa!`);

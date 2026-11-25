@@ -1,17 +1,16 @@
-import { GoogleGenerativeAI, SchemaType } from '@google/generative-ai';
 import type { AIMetadataResult } from '@/types/ai';
 
 export async function indexarDocumentoComIA(
   nomeArquivo: string,
   conteudoTexto: string
 ): Promise<AIMetadataResult> {
-  // 1. Tentar primeiro via Serverless Function /api/indexar-documento (Backend Seguro)
   try {
     const response = await fetch('/api/indexar-documento', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
+      credentials: 'include',
       body: JSON.stringify({
         nome_arquivo: nomeArquivo,
         conteudo_documento: conteudoTexto,
@@ -23,102 +22,10 @@ export async function indexarDocumentoComIA(
       return normalizarRespostaIA(data);
     }
   } catch (backendError) {
-    console.info('Backend /api/indexar-documento indisponível no ambiente de dev vite puro, avaliando fallback direto...', backendError);
+    console.info('Backend /api/indexar-documento indisponível, utilizando classificação heurística local.', backendError);
   }
 
-  // 2. Se executando no front (ou em preview Vite local com VITE_GEMINI_API_KEY)
-  const apiKey = (import.meta as any).env?.VITE_GEMINI_API_KEY;
-
-  if (!apiKey || apiKey === 'sua_gemini_api_key_aqui') {
-    return simularIndexacaoHeuristica(nomeArquivo, conteudoTexto);
-  }
-
-  try {
-    const genAI = new GoogleGenerativeAI(apiKey);
-
-    const responseSchema = {
-      type: SchemaType.OBJECT,
-      properties: {
-        resumo: {
-          type: SchemaType.STRING,
-          description: 'Resumo conciso de no máximo 3 a 4 frases destacando o objetivo principal do arquivo.',
-        },
-        departamento_sugerido: {
-          type: SchemaType.STRING,
-          description: 'Departamento provável do documento.',
-        },
-        tags_sugeridas: {
-          type: SchemaType.ARRAY,
-          items: { type: SchemaType.STRING },
-          description: 'De 3 a 8 tags pertinentes em português.',
-        },
-        ano_publicacao_estimado: {
-          type: SchemaType.INTEGER,
-          description: 'Ano de publicação estimado.',
-        },
-        status_sugerido: {
-          type: SchemaType.STRING,
-          description: 'Status: Rascunho, Aprovado ou Arquivado.',
-        },
-        confidencial_provavel: {
-          type: SchemaType.BOOLEAN,
-          description: 'Se parece conter informações confidenciais.',
-        },
-      },
-      required: [
-        'resumo',
-        'departamento_sugerido',
-        'tags_sugeridas',
-        'ano_publicacao_estimado',
-        'status_sugerido',
-        'confidencial_provavel',
-      ],
-    };
-
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-1.5-flash',
-      generationConfig: {
-        responseMimeType: 'application/json',
-        responseSchema: responseSchema as any,
-        temperature: 0.2,
-      },
-    });
-
-    const prompt = `
-Você é um curador e arquivista especialista em governança e classificação de dados corporativos da Antigravity.
-Analise o conteúdo do documento abaixo e extraia seus metadados essenciais, resumo estruturado e palavras-chave.
-
-Nome do arquivo: ${nomeArquivo}
-Conteúdo/Texto extraído do documento:
-${conteudoTexto || 'Nome do documento: ' + nomeArquivo}
-
-Regras Críticas de Execução:
-- Responda APENAS e estritamente o objeto JSON solicitado, sem blocos markdown adicionais.
-- O resumo deve ser conciso (máximo 3 a 4 frases) destacando o objetivo principal do arquivo.
-- Gere de 3 a 8 tags pertinentes em português.
-- Infira o departamento provável (ex.: Engenharia, Jurídico, Financeiro, Recursos Humanos, Operações, P&D, Missões & Pastoral, Coordenação RNSMM).
-- Sugira o status apropriado (Rascunho, Aprovado, Arquivado).
-
-O formato do JSON retornado deve seguir exatamente esta estrutura:
-{
-  "resumo": "Texto resumido sobre o conteúdo do documento...",
-  "departamento_sugerido": "Engenharia",
-  "tags_sugeridas": ["relatório", "planejamento", "segurança", "arquitetura"],
-  "ano_publicacao_estimado": 2026,
-  "status_sugerido": "Aprovado",
-  "confidencial_provavel": false
-}
-`;
-
-    const result = await model.generateContent(prompt);
-    const responseText = result.response.text();
-    const parsed = JSON.parse(responseText);
-
-    return normalizarRespostaIA(parsed);
-  } catch (error) {
-    console.warn('Fallback da API Gemini ativado:', error);
-    return simularIndexacaoHeuristica(nomeArquivo, conteudoTexto);
-  }
+  return simularIndexacaoHeuristica(nomeArquivo, conteudoTexto);
 }
 
 function normalizarRespostaIA(parsed: any): AIMetadataResult {
