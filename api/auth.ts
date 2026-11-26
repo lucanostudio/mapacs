@@ -146,8 +146,19 @@ export default async function handler(req: Request) {
     }
 
     return jsonResponse({ error: 'Ação inválida.' }, 400);
-  } catch (err) {
+  } catch (err: any) {
     console.error('Erro em POST /api/auth:', err);
+    const msg = String(err?.message || '');
+    if (msg.startsWith('ENV_MISSING:')) {
+      const varName = msg.split(':')[1];
+      return jsonResponse(
+        {
+          success: false,
+          error: `Configuração do servidor incompleta: configure a variável ${varName} no painel da Vercel.`,
+        },
+        500
+      );
+    }
     return jsonResponse({ success: false, error: 'Erro interno de autenticação.' }, 500);
   }
 }

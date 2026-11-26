@@ -15,9 +15,12 @@ const SESSION_COOKIE_NAME = 'scalasystem_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 8; // 8 horas
 
 export function getSql() {
-  const databaseUrl = process.env.DATABASE_URL;
+  const databaseUrl =
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    process.env.NEON_DATABASE_URL;
   if (!databaseUrl) {
-    throw new Error('DATABASE_URL não configurada no servidor.');
+    throw new Error('ENV_MISSING:DATABASE_URL');
   }
   return neon(databaseUrl);
 }
@@ -25,7 +28,7 @@ export function getSql() {
 function getSessionSecret(): string {
   const secret = process.env.SESSION_SECRET || process.env.AUTH_SECRET;
   if (!secret || secret.length < 32) {
-    throw new Error('SESSION_SECRET não configurada ou muito curta (mínimo 32 caracteres).');
+    throw new Error('ENV_MISSING:SESSION_SECRET');
   }
   return secret;
 }
