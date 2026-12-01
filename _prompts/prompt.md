@@ -1,6 +1,6 @@
-# Prompt 1 — Base do projeto + Neon completo (Scalasystem - Acervo Digital da RNSMM)
+# Prompt 1 — Base do projeto + Neon completo (Mapa de Missões Scalabrinianas)
 
-Você vai criar o banco de dados para o **Scalasystem - Acervo Digital da RNSMM**. Você tem acesso ao Neon via MCP e o banco de dados já está configurado. Crie toda a estrutura diretamente via MCP, sem necessidade de copiar SQL manualmente.
+Você vai criar o banco de dados para o **Mapa de Missões Scalabrinianas**. Você tem acesso ao Neon via MCP e o banco de dados já está configurado. Crie toda a estrutura diretamente via MCP, sem necessidade de copiar SQL manualmente.
 
 Crie os tipos e as seguintes tabelas com todos os campos e relacionamentos descritos abaixo:
 
