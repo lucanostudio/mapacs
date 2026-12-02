@@ -1,8 +1,8 @@
 import { useEffect, useState, useMemo } from 'react';
 import { X, Calendar, MapPin, Compass, ChevronLeft, ChevronRight, Building2, Search } from 'lucide-react';
-import type { Language, MissionCountry } from '../types/mission';
+import type { Language, MissionCountry, WorkCategory } from '../types/mission';
 import { PROVINCE_MAP } from '../data/provinces';
-import { MISSION_WORKS } from '../data/works';
+import { MISSION_WORKS, classifyWork } from '../data/works';
 import { UI_TEXT } from '../i18n/translations';
 import { FlagIcon } from './FlagIcon';
 import { WorkCard } from './WorkCard';
@@ -24,10 +24,12 @@ export function CountryModal({
 }: CountryModalProps) {
   const t = UI_TEXT[language];
   const [selectedCity, setSelectedCity] = useState<string>('all');
+  const [selectedCategory, setSelectedCategory] = useState<WorkCategory | 'all'>('all');
   const [workSearch, setWorkSearch] = useState<string>('');
 
   useEffect(() => {
     setSelectedCity('all');
+    setSelectedCategory('all');
     setWorkSearch('');
   }, [country?.id]);
 
@@ -42,17 +44,23 @@ export function CountryModal({
     );
   }, [countryWorks, language]);
 
+  const availableCategories = useMemo(() => {
+    const cats = new Set(countryWorks.map((w) => classifyWork(w)));
+    return (Object.keys(t.workCategories) as WorkCategory[]).filter((c) => cats.has(c));
+  }, [countryWorks, t.workCategories]);
+
   const filteredWorks = useMemo(() => {
     const q = workSearch.trim().toLowerCase();
     return countryWorks.filter((w) => {
       if (selectedCity !== 'all' && w.city !== selectedCity) return false;
+      if (selectedCategory !== 'all' && classifyWork(w) !== selectedCategory) return false;
       if (q) {
         const hay = `${w.name} ${w.city} ${w.diocese} ${w.address}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [countryWorks, selectedCity, workSearch]);
+  }, [countryWorks, selectedCity, selectedCategory, workSearch]);
 
   useEffect(() => {
     if (!country) return;
@@ -223,15 +231,33 @@ export function CountryModal({
                   <span>{t.country.chooseCityOrWork}</span>
                 </div>
 
-                <div className="relative sm:w-64">
-                  <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#4664A9]" />
-                  <input
-                    type="search"
-                    value={workSearch}
-                    onChange={(e) => setWorkSearch(e.target.value)}
-                    placeholder={t.filters.searchWorkPlaceholder}
-                    className="w-full rounded-xl border border-[#013375]/15 bg-[#EEF5FE]/60 py-1.5 pr-3 pl-8 text-xs font-medium text-[#231F20] placeholder-[#4664A9]/70 focus:border-[#013375] focus:bg-white focus:outline-none"
-                  />
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={selectedCategory}
+                    onChange={(e) =>
+                      setSelectedCategory(e.target.value as WorkCategory | 'all')
+                    }
+                    aria-label={t.filters.allWorks}
+                    className="rounded-xl border border-[#013375]/15 bg-[#EEF5FE]/60 px-2.5 py-1.5 text-xs font-semibold text-[#013375] focus:border-[#013375] focus:bg-white focus:outline-none"
+                  >
+                    <option value="all">{t.filters.allWorks}</option>
+                    {availableCategories.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {t.workCategories[cat]}
+                      </option>
+                    ))}
+                  </select>
+
+                  <div className="relative sm:w-56">
+                    <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#4664A9]" />
+                    <input
+                      type="search"
+                      value={workSearch}
+                      onChange={(e) => setWorkSearch(e.target.value)}
+                      placeholder={t.filters.searchWorkPlaceholder}
+                      className="w-full rounded-xl border border-[#013375]/15 bg-[#EEF5FE]/60 py-1.5 pr-3 pl-8 text-xs font-medium text-[#231F20] placeholder-[#4664A9]/70 focus:border-[#013375] focus:bg-white focus:outline-none"
+                    />
+                  </div>
                 </div>
               </div>
 

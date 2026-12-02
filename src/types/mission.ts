@@ -21,6 +21,17 @@ export interface MissionDirectoryEntry {
   works: string[];
 }
 
+export type WorkCategory =
+  | 'parish'
+  | 'shelter'
+  | 'pastoral'
+  | 'stella_maris'
+  | 'education'
+  | 'formation'
+  | 'media'
+  | 'elderly'
+  | 'hq';
+
 export interface MissionWork {
   id: string;
   countryId: string;
@@ -32,6 +43,7 @@ export interface MissionWork {
   contact?: string;
   photoUrl: string;
   coordinates: [number, number]; // [lon, lat]
+  category?: WorkCategory;
 }
 
 export interface MissionCountry {

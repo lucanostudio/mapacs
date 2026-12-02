@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { MapPin, Calendar, Phone, ExternalLink, Map as MapIcon, X } from 'lucide-react';
 import type { Language, MissionCountry, MissionWork } from '../types/mission';
+import { classifyWork } from '../data/works';
 import { UI_TEXT } from '../i18n/translations';
 import { FlagIcon } from './FlagIcon';
 
@@ -19,6 +20,7 @@ export function WorkCard({
 }: WorkCardProps) {
   const t = UI_TEXT[language];
   const [showInlineMap, setShowInlineMap] = useState(false);
+  const category = classifyWork(work);
 
   const [lon, lat] = work.coordinates;
   const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
@@ -97,6 +99,9 @@ export function WorkCard({
       {/* Body */}
       <div className="flex flex-1 flex-col justify-between p-4">
         <div>
+          <span className="mb-1.5 inline-block rounded-md bg-[#EEF5FE] px-2 py-0.5 text-[10px] font-bold tracking-wide text-[#4664A9] uppercase">
+            {t.workCategories[category]}
+          </span>
           <h4 className="text-sm font-extrabold leading-snug text-[#013375]">
             {work.name}
           </h4>

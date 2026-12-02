@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { Building2, RotateCcw } from 'lucide-react';
-import type { Language, MissionCountry, MissionWork } from '../types/mission';
+import type { Language, MissionCountry, MissionWork, WorkCategory } from '../types/mission';
+import { classifyWork } from '../data/works';
 import { UI_TEXT } from '../i18n/translations';
 import { WorkCard } from './WorkCard';
 
@@ -20,6 +21,7 @@ export function WorksView({
   const t = UI_TEXT[language];
   const [selectedCountryId, setSelectedCountryId] = useState<string>('all');
   const [selectedCity, setSelectedCity] = useState<string>('all');
+  const [selectedCategory, setSelectedCategory] = useState<WorkCategory | 'all'>('all');
 
   const countryMap = useMemo(
     () => new Map(countries.map((c) => [c.id, c])),
@@ -43,6 +45,11 @@ export function WorksView({
     );
   }, [works, selectedCountryId, language]);
 
+  const availableCategories = useMemo(() => {
+    const cats = new Set(works.map((w) => classifyWork(w)));
+    return (Object.keys(t.workCategories) as WorkCategory[]).filter((c) => cats.has(c));
+  }, [works, t.workCategories]);
+
   const filteredWorks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return works.filter((w) => {
@@ -52,10 +59,15 @@ export function WorksView({
       if (selectedCity !== 'all' && w.city !== selectedCity) {
         return false;
       }
+      if (selectedCategory !== 'all' && classifyWork(w) !== selectedCategory) {
+        return false;
+      }
       if (q) {
         const countryName = countryMap.get(w.countryId)?.name[language] ?? '';
+        const catLabel = t.workCategories[classifyWork(w)];
         const haystack = [
           countryName,
+          catLabel,
           w.name,
           w.city,
           w.diocese,
@@ -68,14 +80,26 @@ export function WorksView({
       }
       return true;
     });
-  }, [works, selectedCountryId, selectedCity, searchQuery, countryMap, language]);
+  }, [
+    works,
+    selectedCountryId,
+    selectedCity,
+    selectedCategory,
+    searchQuery,
+    countryMap,
+    language,
+    t.workCategories,
+  ]);
 
   const handleCountryChange = (countryId: string) => {
     setSelectedCountryId(countryId);
     setSelectedCity('all');
   };
 
-  const hasFilters = selectedCountryId !== 'all' || selectedCity !== 'all';
+  const hasFilters =
+    selectedCountryId !== 'all' ||
+    selectedCity !== 'all' ||
+    selectedCategory !== 'all';
 
   return (
     <div className="space-y-6">
@@ -116,6 +140,22 @@ export function WorksView({
               </option>
             ))}
           </select>
+
+          <select
+            value={selectedCategory}
+            onChange={(e) =>
+              setSelectedCategory(e.target.value as WorkCategory | 'all')
+            }
+            aria-label={t.filters.allWorks}
+            className="rounded-xl border border-[#013375]/15 bg-[#EEF5FE]/60 px-3 py-2 text-xs font-semibold text-[#013375] focus:border-[#013375] focus:bg-white focus:outline-none"
+          >
+            <option value="all">{t.filters.allWorks}</option>
+            {availableCategories.map((cat) => (
+              <option key={cat} value={cat}>
+                {t.workCategories[cat]}
+              </option>
+            ))}
+          </select>
         </div>
 
         {hasFilters && (
@@ -124,6 +164,7 @@ export function WorksView({
             onClick={() => {
               setSelectedCountryId('all');
               setSelectedCity('all');
+              setSelectedCategory('all');
             }}
             className="inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold text-[#910113] transition hover:bg-[#910113]/10"
           >

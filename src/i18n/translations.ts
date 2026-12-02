@@ -77,9 +77,22 @@ export const UI_TEXT: Record<
       showingCount: string;
       allCountries: string;
       allCities: string;
+      allWorks: string;
       searchWorkPlaceholder: string;
       showingWorksCount: string;
     };
+    workCategories: Record<
+      | 'parish'
+      | 'shelter'
+      | 'pastoral'
+      | 'stella_maris'
+      | 'education'
+      | 'formation'
+      | 'media'
+      | 'elderly'
+      | 'hq',
+      string
+    >;
     stats: {
       migrantsWelcomed: string;
       seafarersAssisted: string;
@@ -168,8 +181,20 @@ export const UI_TEXT: Record<
       showingCount: 'países exibidos',
       allCountries: 'Todos os países',
       allCities: 'Todas as cidades',
+      allWorks: 'Todas as Obras Scalabrinianas',
       searchWorkPlaceholder: 'Buscar obra, paróquia ou endereço...',
       showingWorksCount: 'obras exibidas',
+    },
+    workCategories: {
+      parish: 'Paróquias, Santuários e Capelas',
+      shelter: 'Casas do Migrante e Acolhida',
+      pastoral: 'Centros de Atendimento e Pastoral',
+      stella_maris: 'Stella Maris (Apostolado do Mar)',
+      education: 'Educação, Escolas e Pesquisa',
+      formation: 'Seminários, Formação e Espiritualidade',
+      media: 'Comunicação e Rádios',
+      elderly: 'Casas para Religiosos Idosos',
+      hq: 'Sede Regional',
     },
     stats: {
       migrantsWelcomed: 'Migrantes acolhidos',
@@ -270,8 +295,20 @@ export const UI_TEXT: Record<
       showingCount: 'países mostrados',
       allCountries: 'Todos los países',
       allCities: 'Todas las ciudades',
+      allWorks: 'Todas las Obras Scalabrinianas',
       searchWorkPlaceholder: 'Buscar obra, parroquia o dirección...',
       showingWorksCount: 'obras mostradas',
+    },
+    workCategories: {
+      parish: 'Parroquias, Santuarios y Capillas',
+      shelter: 'Casas del Migrante y Acogida',
+      pastoral: 'Centros de Atención y Pastoral',
+      stella_maris: 'Stella Maris (Apostolado del Mar)',
+      education: 'Educación, Escuelas e Investigación',
+      formation: 'Seminarios, Formación y Espiritualidad',
+      media: 'Comunicación y Radios',
+      elderly: 'Casas para Religiosos Mayores',
+      hq: 'Sede Regional',
     },
     stats: {
       migrantsWelcomed: 'Migrantes acogidos',
@@ -372,8 +409,20 @@ export const UI_TEXT: Record<
       showingCount: 'countries shown',
       allCountries: 'All countries',
       allCities: 'All cities',
+      allWorks: 'All Scalabrinian Works',
       searchWorkPlaceholder: 'Search work, parish, or address...',
       showingWorksCount: 'works shown',
+    },
+    workCategories: {
+      parish: 'Parishes, Shrines & Chapels',
+      shelter: 'Migrant Houses & Shelters',
+      pastoral: 'Care & Pastoral Centers',
+      stella_maris: 'Stella Maris (Apostleship of the Sea)',
+      education: 'Education, Schools & Research',
+      formation: 'Seminaries, Formation & Spirituality',
+      media: 'Media & Radio Stations',
+      elderly: 'Senior Religious Care Homes',
+      hq: 'Regional Headquarters',
     },
     stats: {
       migrantsWelcomed: 'Migrants welcomed',
@@ -474,8 +523,20 @@ export const UI_TEXT: Record<
       showingCount: 'paesi visualizzati',
       allCountries: 'Tutti i paesi',
       allCities: 'Tutte le città',
+      allWorks: 'Tutte le Opere Scalabriniane',
       searchWorkPlaceholder: 'Cerca opera, parrocchia o indirizzo...',
       showingWorksCount: 'opere visualizzate',
+    },
+    workCategories: {
+      parish: 'Parrocchie, Santuari e Cappelle',
+      shelter: 'Case del Migrante e Accoglienza',
+      pastoral: 'Centri di Assistenza e Pastorale',
+      stella_maris: 'Stella Maris (Apostolato del Mare)',
+      education: 'Educazione, Scuole e Ricerca',
+      formation: 'Seminari, Formazione e Spiritualità',
+      media: 'Comunicazione e Radio',
+      elderly: 'Case per Religiosi Anziani',
+      hq: 'Sede Regionale',
     },
     stats: {
       migrantsWelcomed: 'Migranti accolti',

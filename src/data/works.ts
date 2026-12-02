@@ -1,4 +1,68 @@
-import type { MissionWork } from '../types/mission';
+import type { MissionWork, WorkCategory } from '../types/mission';
+
+export function classifyWork(work: MissionWork): WorkCategory {
+  if (work.category) return work.category;
+  const n = work.name.toLowerCase();
+
+  if (n.includes('sede regional')) return 'hq';
+  if (n.includes('stella maris') || n.includes('apostolado do mar')) return 'stella_maris';
+  if (n.includes('idosos') || n.includes('casa são josé') || n.includes('recanto scalabrini')) {
+    return 'elderly';
+  }
+  if (
+    n.includes('rádio') ||
+    n.includes('radio') ||
+    n.includes('voce d’italia') ||
+    n.includes('comunicação')
+  ) {
+    return 'media';
+  }
+  if (
+    n.includes('seminario') ||
+    n.includes('seminário') ||
+    n.includes('filosófic') ||
+    n.includes('vocacional') ||
+    n.includes('espiritualidad') ||
+    n.includes('noviciado') ||
+    n.includes('postulado') ||
+    n.includes('recanto são carlos')
+  ) {
+    return 'formation';
+  }
+  if (
+    n.includes('escuela') ||
+    n.includes('escola') ||
+    n.includes('colegio') ||
+    n.includes('instituto') ||
+    n.includes('cemla') ||
+    n.includes('itesp')
+  ) {
+    return 'education';
+  }
+  if (
+    n.includes('casa del migrante') ||
+    n.includes('casa do migrante') ||
+    n.includes('casa de acogida') ||
+    n.includes('hogar') ||
+    n.includes('ciami') ||
+    n.includes('casa scalabrini')
+  ) {
+    return 'shelter';
+  }
+  if (
+    n.includes('parroquia') ||
+    n.includes('paróquia') ||
+    n.includes('santuario') ||
+    n.includes('santuário') ||
+    n.includes('capilla') ||
+    n.includes('capela') ||
+    n.includes('igreja') ||
+    n.includes('basílica')
+  ) {
+    return 'parish';
+  }
+  return 'pastoral';
+}
 
 const CITY_PHOTOS = {
   buenosAires: 'https://images.unsplash.com/photo-1589909202802-8f4aadce1849?auto=format&fit=crop&w=800&q=80',
