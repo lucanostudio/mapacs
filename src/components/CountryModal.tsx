@@ -181,6 +181,38 @@ export function CountryModal({
               ))}
             </div>
           </div>
+
+          {/* Directory by City & Diocese (when available) */}
+          {country.directory && country.directory.length > 0 && (
+            <div className="border-t border-[#013375]/10 pt-4">
+              <div className="mb-3 flex items-center gap-1.5 text-xs font-bold tracking-wider text-[#013375] uppercase">
+                <MapPin className="h-4 w-4 text-[#038FA3]" />
+                <span>{t.country.directoryTitle}</span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {country.directory.map((entry) => (
+                  <div
+                    key={entry.city}
+                    className="rounded-2xl border border-[#013375]/10 bg-[#EEF5FE]/40 p-3.5"
+                  >
+                    <p className="text-xs font-extrabold text-[#013375]">{entry.city}</p>
+                    <p className="text-[11px] font-medium text-[#4664A9]">{entry.diocese}</p>
+                    <ul className="mt-2 space-y-1">
+                      {entry.works.map((work) => (
+                        <li
+                          key={work}
+                          className="flex items-start gap-1.5 text-[11px] leading-snug text-[#231F20]/85"
+                        >
+                          <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[#038FA3]" />
+                          <span>{work}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Footer Navigation */}

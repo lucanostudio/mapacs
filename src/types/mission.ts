@@ -15,6 +15,12 @@ export interface MissionPeriod {
   end?: number;
 }
 
+export interface MissionDirectoryEntry {
+  city: string;
+  diocese: string;
+  works: string[];
+}
+
 export interface MissionCountry {
   id: string;
   isoNumeric: string;
@@ -33,6 +39,7 @@ export interface MissionCountry {
   cityOrHighlight: LocalizedText;
   summary: LocalizedText;
   ministries: Record<Language, string[]>;
+  directory?: MissionDirectoryEntry[];
   photoUrl: string;
   photoCaption: LocalizedText;
 }

@@ -110,6 +110,7 @@ export const UI_TEXT: Record<
       provinceRegion: string;
       citiesHighlights: string;
       ministries: string;
+      directoryTitle: string;
       activeBadge: string;
       historicalBadge: string;
       viewDetails: string;
@@ -203,6 +204,7 @@ export const UI_TEXT: Record<
       provinceRegion: 'Região / Província',
       citiesHighlights: 'Principais localidades',
       ministries: 'Frentes de missão',
+      directoryTitle: 'Obras e Presença por Cidade',
       activeBadge: 'Presença Ativa',
       historicalBadge: 'Missão Histórica',
       viewDetails: 'Ver missão',
@@ -295,6 +297,7 @@ export const UI_TEXT: Record<
       provinceRegion: 'Región / Provincia',
       citiesHighlights: 'Principales localidades',
       ministries: 'Frentes de misión',
+      directoryTitle: 'Obras y Presencia por Ciudad',
       activeBadge: 'Presencia Activa',
       historicalBadge: 'Misión Histórica',
       viewDetails: 'Ver misión',
@@ -387,6 +390,7 @@ export const UI_TEXT: Record<
       provinceRegion: 'Region / Province',
       citiesHighlights: 'Key locations',
       ministries: 'Mission ministries',
+      directoryTitle: 'Missions & Works by City',
       activeBadge: 'Active Presence',
       historicalBadge: 'Historical Mission',
       viewDetails: 'View mission',
@@ -479,6 +483,7 @@ export const UI_TEXT: Record<
       provinceRegion: 'Regione / Provincia',
       citiesHighlights: 'Località principali',
       ministries: 'Ambiti di missione',
+      directoryTitle: 'Opere e Presenza per Città',
       activeBadge: 'Presenza Attiva',
       historicalBadge: 'Missione Storica',
       viewDetails: 'Vedi missione',
