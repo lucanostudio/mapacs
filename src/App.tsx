@@ -428,6 +428,7 @@ export function App() {
             language={language}
             works={MISSION_WORKS}
             countries={MISSIONS}
+            searchQuery={searchQuery}
           />
         )}
 

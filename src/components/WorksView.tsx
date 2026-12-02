@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Search, Building2, RotateCcw } from 'lucide-react';
+import { Building2, RotateCcw } from 'lucide-react';
 import type { Language, MissionCountry, MissionWork } from '../types/mission';
 import { UI_TEXT } from '../i18n/translations';
 import { WorkCard } from './WorkCard';
@@ -8,13 +8,18 @@ interface WorksViewProps {
   language: Language;
   works: MissionWork[];
   countries: MissionCountry[];
+  searchQuery?: string;
 }
 
-export function WorksView({ language, works, countries }: WorksViewProps) {
+export function WorksView({
+  language,
+  works,
+  countries,
+  searchQuery = '',
+}: WorksViewProps) {
   const t = UI_TEXT[language];
   const [selectedCountryId, setSelectedCountryId] = useState<string>('all');
   const [selectedCity, setSelectedCity] = useState<string>('all');
-  const [workQuery, setWorkQuery] = useState('');
 
   const countryMap = useMemo(
     () => new Map(countries.map((c) => [c.id, c])),
@@ -39,7 +44,7 @@ export function WorksView({ language, works, countries }: WorksViewProps) {
   }, [works, selectedCountryId, language]);
 
   const filteredWorks = useMemo(() => {
-    const q = workQuery.trim().toLowerCase();
+    const q = searchQuery.trim().toLowerCase();
     return works.filter((w) => {
       if (selectedCountryId !== 'all' && w.countryId !== selectedCountryId) {
         return false;
@@ -48,27 +53,34 @@ export function WorksView({ language, works, countries }: WorksViewProps) {
         return false;
       }
       if (q) {
-        const haystack = [w.name, w.city, w.diocese, w.address, w.foundationYear ?? '']
+        const countryName = countryMap.get(w.countryId)?.name[language] ?? '';
+        const haystack = [
+          countryName,
+          w.name,
+          w.city,
+          w.diocese,
+          w.address,
+          w.foundationYear ?? '',
+        ]
           .join(' ')
           .toLowerCase();
         if (!haystack.includes(q)) return false;
       }
       return true;
     });
-  }, [works, selectedCountryId, selectedCity, workQuery]);
+  }, [works, selectedCountryId, selectedCity, searchQuery, countryMap, language]);
 
   const handleCountryChange = (countryId: string) => {
     setSelectedCountryId(countryId);
     setSelectedCity('all');
   };
 
-  const hasFilters =
-    selectedCountryId !== 'all' || selectedCity !== 'all' || workQuery.trim() !== '';
+  const hasFilters = selectedCountryId !== 'all' || selectedCity !== 'all';
 
   return (
     <div className="space-y-6">
-      {/* City & Work Filter Bar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-[#013375]/10 bg-white p-4 shadow-xs lg:flex-row lg:items-center lg:justify-between">
+      {/* City & Country Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#013375]/10 bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-2 text-xs font-bold text-[#013375]">
             <Building2 className="h-4 w-4 text-[#038FA3]" />
@@ -106,33 +118,19 @@ export function WorksView({ language, works, countries }: WorksViewProps) {
           </select>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1 lg:w-72">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#4664A9]" />
-            <input
-              type="search"
-              value={workQuery}
-              onChange={(e) => setWorkQuery(e.target.value)}
-              placeholder={t.filters.searchWorkPlaceholder}
-              className="w-full rounded-xl border border-[#013375]/15 bg-[#EEF5FE]/60 py-2 pr-3 pl-9 text-xs font-medium text-[#231F20] placeholder-[#4664A9]/70 focus:border-[#013375] focus:bg-white focus:outline-none"
-            />
-          </div>
-
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedCountryId('all');
-                setSelectedCity('all');
-                setWorkQuery('');
-              }}
-              className="inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold text-[#910113] transition hover:bg-[#910113]/10"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{t.filters.resetFilters}</span>
-            </button>
-          )}
-        </div>
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedCountryId('all');
+              setSelectedCity('all');
+            }}
+            className="inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold text-[#910113] transition hover:bg-[#910113]/10"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>{t.filters.resetFilters}</span>
+          </button>
+        )}
       </div>
 
       {/* Works Cards Grid */}
