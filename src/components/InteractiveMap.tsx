@@ -293,7 +293,7 @@ export function InteractiveMap({
                         textAnchor={offset.anchor ?? 'middle'}
                         fontSize={8.5 * invScale}
                         fontWeight={700}
-                        fill="#013375"
+                        fill={primaryProv?.color ?? '#013375'}
                         stroke="#FFFFFF"
                         strokeWidth={2.6 * invScale}
                         strokeLinejoin="round"
