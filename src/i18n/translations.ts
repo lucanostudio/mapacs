@@ -125,6 +125,10 @@ export const UI_TEXT: Record<
     };
     country: {
       foundationYear: string;
+      arrivalLabel: string;
+      departureLabel: string;
+      activeMissionLabel: string;
+      periodsLabel: string;
       provinceRegion: string;
       citiesHighlights: string;
       ministries: string;
@@ -240,6 +244,10 @@ export const UI_TEXT: Record<
     },
     country: {
       foundationYear: 'Ano de fundação',
+      arrivalLabel: 'Chegada / início',
+      departureLabel: 'Saída',
+      activeMissionLabel: 'Em atividade',
+      periodsLabel: 'Períodos de presença',
       provinceRegion: 'Região / Província',
       citiesHighlights: 'Principais localidades',
       ministries: 'Frentes de missão',
@@ -354,6 +362,10 @@ export const UI_TEXT: Record<
     },
     country: {
       foundationYear: 'Año de fundación',
+      arrivalLabel: 'Llegada / inicio',
+      departureLabel: 'Salida',
+      activeMissionLabel: 'En actividad',
+      periodsLabel: 'Períodos de presencia',
       provinceRegion: 'Región / Provincia',
       citiesHighlights: 'Principales localidades',
       ministries: 'Frentes de misión',
@@ -468,6 +480,10 @@ export const UI_TEXT: Record<
     },
     country: {
       foundationYear: 'Foundation year',
+      arrivalLabel: 'Arrival / start',
+      departureLabel: 'Departure',
+      activeMissionLabel: 'Active',
+      periodsLabel: 'Periods of presence',
       provinceRegion: 'Region / Province',
       citiesHighlights: 'Key locations',
       ministries: 'Mission ministries',
@@ -582,6 +598,10 @@ export const UI_TEXT: Record<
     },
     country: {
       foundationYear: 'Anno di fondazione',
+      arrivalLabel: 'Arrivo / inizio',
+      departureLabel: 'Partenza',
+      activeMissionLabel: 'In attività',
+      periodsLabel: 'Periodi di presenza',
       provinceRegion: 'Regione / Provincia',
       citiesHighlights: 'Località principali',
       ministries: 'Ambiti di missione',

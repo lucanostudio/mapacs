@@ -73,6 +73,9 @@ export function WorksView({
           w.diocese,
           w.address,
           w.foundationYear ?? '',
+          w.arrivalYear ?? '',
+          w.departureYear ?? '',
+          ...(w.missionPeriods?.flatMap((p) => [p.arrival, p.departure ?? '']) ?? []),
         ]
           .join(' ')
           .toLowerCase();

@@ -32,6 +32,11 @@ export type WorkCategory =
   | 'elderly'
   | 'hq';
 
+export interface MissionWorkPeriod {
+  arrival: string;
+  departure?: string;
+}
+
 export interface MissionWork {
   id: string;
   countryId: string;
@@ -40,6 +45,9 @@ export interface MissionWork {
   name: string;
   address: string;
   foundationYear?: string;
+  arrivalYear?: string;
+  departureYear?: string;
+  missionPeriods?: MissionWorkPeriod[];
   contact?: string;
   photoUrl: string;
   coordinates: [number, number]; // [lon, lat]

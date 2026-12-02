@@ -55,7 +55,9 @@ export function CountryModal({
       if (selectedCity !== 'all' && w.city !== selectedCity) return false;
       if (selectedCategory !== 'all' && classifyWork(w) !== selectedCategory) return false;
       if (q) {
-        const hay = `${w.name} ${w.city} ${w.diocese} ${w.address}`.toLowerCase();
+        const periodsText =
+          w.missionPeriods?.map((p) => `${p.arrival} ${p.departure ?? ''}`).join(' ') ?? '';
+        const hay = `${w.name} ${w.city} ${w.diocese} ${w.address} ${w.foundationYear ?? ''} ${w.arrivalYear ?? ''} ${w.departureYear ?? ''} ${periodsText}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
