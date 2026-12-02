@@ -304,19 +304,8 @@ export function App() {
               </button>
             </div>
 
-            {/* Search & Status Filter */}
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-              <div className="relative flex-1 sm:w-64">
-                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#4664A9]" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t.filters.searchPlaceholder}
-                  className="w-full rounded-xl border border-[#013375]/15 bg-[#EEF5FE]/60 py-2 pr-3 pl-9 text-xs font-medium text-[#231F20] placeholder-[#4664A9]/70 transition focus:border-[#013375] focus:bg-white focus:outline-none sm:text-sm"
-                />
-              </div>
-
+            {/* Status Filter */}
+            <div className="flex items-center">
               <div className="inline-flex rounded-xl border border-[#013375]/15 bg-[#EEF5FE]/60 p-1">
                 {(['all', 'active', 'historical'] as const).map((status) => (
                   <button
@@ -391,6 +380,20 @@ export function App() {
                 <span>{t.filters.resetFilters}</span>
               </button>
             )}
+          </div>
+        </div>
+
+        {/* Dedicated Search Bar */}
+        <div className="mb-4">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[#4664A9]" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t.filters.searchPlaceholder}
+              className="w-full rounded-2xl border border-[#013375]/15 bg-white py-3 pr-4 pl-11 text-sm font-medium text-[#231F20] placeholder-[#4664A9]/70 shadow-xs transition focus:border-[#013375] focus:outline-none"
+            />
           </div>
         </div>
 
