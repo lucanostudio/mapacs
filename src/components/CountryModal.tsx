@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
-import { X, Calendar, MapPin, Compass, ChevronLeft, ChevronRight, Building2 } from 'lucide-react';
+import { useEffect, useState, useMemo } from 'react';
+import { X, Calendar, MapPin, Compass, ChevronLeft, ChevronRight, Building2, Search } from 'lucide-react';
 import type { Language, MissionCountry } from '../types/mission';
 import { PROVINCE_MAP } from '../data/provinces';
+import { MISSION_WORKS } from '../data/works';
 import { UI_TEXT } from '../i18n/translations';
 import { FlagIcon } from './FlagIcon';
+import { WorkCard } from './WorkCard';
 
 interface CountryModalProps {
   language: Language;
@@ -21,6 +23,36 @@ export function CountryModal({
   onSelectCountry,
 }: CountryModalProps) {
   const t = UI_TEXT[language];
+  const [selectedCity, setSelectedCity] = useState<string>('all');
+  const [workSearch, setWorkSearch] = useState<string>('');
+
+  useEffect(() => {
+    setSelectedCity('all');
+    setWorkSearch('');
+  }, [country?.id]);
+
+  const countryWorks = useMemo(() => {
+    if (!country) return [];
+    return MISSION_WORKS.filter((w) => w.countryId === country.id);
+  }, [country]);
+
+  const cities = useMemo(() => {
+    return Array.from(new Set(countryWorks.map((w) => w.city))).sort((a, b) =>
+      a.localeCompare(b, language)
+    );
+  }, [countryWorks, language]);
+
+  const filteredWorks = useMemo(() => {
+    const q = workSearch.trim().toLowerCase();
+    return countryWorks.filter((w) => {
+      if (selectedCity !== 'all' && w.city !== selectedCity) return false;
+      if (q) {
+        const hay = `${w.name} ${w.city} ${w.diocese} ${w.address}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [countryWorks, selectedCity, workSearch]);
 
   useEffect(() => {
     if (!country) return;
@@ -62,7 +94,7 @@ export function CountryModal({
       aria-labelledby="country-modal-title"
     >
       <div
-        className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white shadow-2xl ring-1 ring-black/10"
+        className="relative max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-white shadow-2xl ring-1 ring-black/10"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}
@@ -182,33 +214,65 @@ export function CountryModal({
             </div>
           </div>
 
-          {/* Directory by City & Diocese (when available) */}
-          {country.directory && country.directory.length > 0 && (
-            <div className="border-t border-[#013375]/10 pt-4">
-              <div className="mb-3 flex items-center gap-1.5 text-xs font-bold tracking-wider text-[#013375] uppercase">
-                <MapPin className="h-4 w-4 text-[#038FA3]" />
-                <span>{t.country.directoryTitle}</span>
+          {/* City & Work Selector + Cards */}
+          {countryWorks.length > 0 && (
+            <div className="border-t border-[#013375]/10 pt-5">
+              <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-1.5 text-xs font-bold tracking-wider text-[#013375] uppercase">
+                  <MapPin className="h-4 w-4 text-[#038FA3]" />
+                  <span>{t.country.chooseCityOrWork}</span>
+                </div>
+
+                <div className="relative sm:w-64">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#4664A9]" />
+                  <input
+                    type="search"
+                    value={workSearch}
+                    onChange={(e) => setWorkSearch(e.target.value)}
+                    placeholder={t.filters.searchWorkPlaceholder}
+                    className="w-full rounded-xl border border-[#013375]/15 bg-[#EEF5FE]/60 py-1.5 pr-3 pl-8 text-xs font-medium text-[#231F20] placeholder-[#4664A9]/70 focus:border-[#013375] focus:bg-white focus:outline-none"
+                  />
+                </div>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {country.directory.map((entry) => (
-                  <div
-                    key={entry.city}
-                    className="rounded-2xl border border-[#013375]/10 bg-[#EEF5FE]/40 p-3.5"
+
+              {/* City Filter Pills */}
+              <div className="mb-4 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedCity('all')}
+                  className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                    selectedCity === 'all'
+                      ? 'bg-[#013375] text-white'
+                      : 'bg-[#EEF5FE] text-[#013375] hover:bg-[#013375]/10'
+                  }`}
+                >
+                  {t.country.allCitiesOption} ({countryWorks.length})
+                </button>
+                {cities.map((city) => (
+                  <button
+                    key={city}
+                    type="button"
+                    onClick={() => setSelectedCity(selectedCity === city ? 'all' : city)}
+                    className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                      selectedCity === city
+                        ? 'bg-[#038FA3] text-white'
+                        : 'bg-[#EEF5FE] text-[#013375] hover:bg-[#013375]/10'
+                    }`}
                   >
-                    <p className="text-xs font-extrabold text-[#013375]">{entry.city}</p>
-                    <p className="text-[11px] font-medium text-[#4664A9]">{entry.diocese}</p>
-                    <ul className="mt-2 space-y-1">
-                      {entry.works.map((work) => (
-                        <li
-                          key={work}
-                          className="flex items-start gap-1.5 text-[11px] leading-snug text-[#231F20]/85"
-                        >
-                          <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[#038FA3]" />
-                          <span>{work}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                    {city}
+                  </button>
+                ))}
+              </div>
+
+              {/* Work Cards Grid */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                {filteredWorks.map((work) => (
+                  <WorkCard
+                    key={work.id}
+                    language={language}
+                    work={work}
+                    country={country}
+                  />
                 ))}
               </div>
             </div>

@@ -15,19 +15,22 @@ import {
   Home,
   Compass,
   Globe2,
+  Building2,
 } from 'lucide-react';
 import type { Language, MissionCountry, ProvinceId } from './types/mission';
 import { MISSIONS } from './data/missions';
+import { MISSION_WORKS } from './data/works';
 import { PROVINCES } from './data/provinces';
 import { LANGUAGES, UI_TEXT } from './i18n/translations';
 import { Header } from './components/Header';
 import { InteractiveMap } from './components/InteractiveMap';
 import { TimelineView } from './components/TimelineView';
 import { ListView } from './components/ListView';
+import { WorksView } from './components/WorksView';
 import { CountryModal } from './components/CountryModal';
 import { WelcomeSplash } from './components/WelcomeSplash';
 
-type ViewMode = 'map' | 'timeline' | 'list';
+type ViewMode = 'map' | 'timeline' | 'list' | 'works';
 type StatusFilter = 'all' | 'active' | 'historical';
 
 function getInitialLanguage(): Language {
@@ -285,6 +288,20 @@ export function App() {
                 <ListIcon className="h-4 w-4" />
                 <span>{t.views.list}</span>
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'works'}
+                onClick={() => setViewMode('works')}
+                className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition sm:flex-none sm:text-sm ${
+                  viewMode === 'works'
+                    ? 'bg-[#013375] text-white shadow-sm'
+                    : 'text-[#013375] hover:bg-white/70'
+                }`}
+              >
+                <Building2 className="h-4 w-4" />
+                <span>{t.views.works}</span>
+              </button>
             </div>
 
             {/* Search & Status Filter */}
@@ -401,6 +418,13 @@ export function App() {
             language={language}
             missions={filteredMissions}
             onSelectCountry={setSelectedCountry}
+          />
+        )}
+        {viewMode === 'works' && (
+          <WorksView
+            language={language}
+            works={MISSION_WORKS}
+            countries={MISSIONS}
           />
         )}
 

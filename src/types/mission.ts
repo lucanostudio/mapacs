@@ -21,6 +21,19 @@ export interface MissionDirectoryEntry {
   works: string[];
 }
 
+export interface MissionWork {
+  id: string;
+  countryId: string;
+  city: string;
+  diocese: string;
+  name: string;
+  address: string;
+  foundationYear?: string;
+  contact?: string;
+  photoUrl: string;
+  coordinates: [number, number]; // [lon, lat]
+}
+
 export interface MissionCountry {
   id: string;
   isoNumeric: string;

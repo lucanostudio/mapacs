@@ -64,6 +64,7 @@ export const UI_TEXT: Record<
       map: string;
       timeline: string;
       list: string;
+      works: string;
     };
     filters: {
       allProvinces: string;
@@ -74,6 +75,10 @@ export const UI_TEXT: Record<
       yearFilterLabel: string;
       resetFilters: string;
       showingCount: string;
+      allCountries: string;
+      allCities: string;
+      searchWorkPlaceholder: string;
+      showingWorksCount: string;
     };
     stats: {
       migrantsWelcomed: string;
@@ -111,6 +116,10 @@ export const UI_TEXT: Record<
       citiesHighlights: string;
       ministries: string;
       directoryTitle: string;
+      chooseCityOrWork: string;
+      allCitiesOption: string;
+      addressLabel: string;
+      openMap: string;
       activeBadge: string;
       historicalBadge: string;
       viewDetails: string;
@@ -146,6 +155,7 @@ export const UI_TEXT: Record<
       map: 'Mapa Interativo',
       timeline: 'Linha do Tempo',
       list: 'Lista de Países',
+      works: 'Cidades e Obras',
     },
     filters: {
       allProvinces: 'Todas as Províncias / Regiões',
@@ -156,6 +166,10 @@ export const UI_TEXT: Record<
       yearFilterLabel: 'Presença até o ano:',
       resetFilters: 'Limpar filtros',
       showingCount: 'países exibidos',
+      allCountries: 'Todos os países',
+      allCities: 'Todas as cidades',
+      searchWorkPlaceholder: 'Buscar obra, paróquia ou endereço...',
+      showingWorksCount: 'obras exibidas',
     },
     stats: {
       migrantsWelcomed: 'Migrantes acolhidos',
@@ -205,6 +219,10 @@ export const UI_TEXT: Record<
       citiesHighlights: 'Principais localidades',
       ministries: 'Frentes de missão',
       directoryTitle: 'Obras e Presença por Cidade',
+      chooseCityOrWork: 'Escolher cidade ou obra scalabriniana',
+      allCitiesOption: 'Todas as cidades',
+      addressLabel: 'Endereço',
+      openMap: 'Ver no mapa',
       activeBadge: 'Presença Ativa',
       historicalBadge: 'Missão Histórica',
       viewDetails: 'Ver missão',
@@ -239,6 +257,7 @@ export const UI_TEXT: Record<
       map: 'Mapa Interactivo',
       timeline: 'Línea de Tiempo',
       list: 'Lista de Países',
+      works: 'Ciudades y Obras',
     },
     filters: {
       allProvinces: 'Todas las Provincias / Regiones',
@@ -249,6 +268,10 @@ export const UI_TEXT: Record<
       yearFilterLabel: 'Presencia hasta el año:',
       resetFilters: 'Limpiar filtros',
       showingCount: 'países mostrados',
+      allCountries: 'Todos los países',
+      allCities: 'Todas las ciudades',
+      searchWorkPlaceholder: 'Buscar obra, parroquia o dirección...',
+      showingWorksCount: 'obras mostradas',
     },
     stats: {
       migrantsWelcomed: 'Migrantes acogidos',
@@ -298,6 +321,10 @@ export const UI_TEXT: Record<
       citiesHighlights: 'Principales localidades',
       ministries: 'Frentes de misión',
       directoryTitle: 'Obras y Presencia por Ciudad',
+      chooseCityOrWork: 'Elegir ciudad u obra scalabriniana',
+      allCitiesOption: 'Todas las ciudades',
+      addressLabel: 'Dirección',
+      openMap: 'Ver en el mapa',
       activeBadge: 'Presencia Activa',
       historicalBadge: 'Misión Histórica',
       viewDetails: 'Ver misión',
@@ -332,6 +359,7 @@ export const UI_TEXT: Record<
       map: 'Interactive Map',
       timeline: 'Timeline',
       list: 'Country List',
+      works: 'Cities & Works',
     },
     filters: {
       allProvinces: 'All Provinces / Regions',
@@ -342,6 +370,10 @@ export const UI_TEXT: Record<
       yearFilterLabel: 'Presence up to year:',
       resetFilters: 'Reset filters',
       showingCount: 'countries shown',
+      allCountries: 'All countries',
+      allCities: 'All cities',
+      searchWorkPlaceholder: 'Search work, parish, or address...',
+      showingWorksCount: 'works shown',
     },
     stats: {
       migrantsWelcomed: 'Migrants welcomed',
@@ -391,6 +423,10 @@ export const UI_TEXT: Record<
       citiesHighlights: 'Key locations',
       ministries: 'Mission ministries',
       directoryTitle: 'Missions & Works by City',
+      chooseCityOrWork: 'Choose city or Scalabrinian work',
+      allCitiesOption: 'All cities',
+      addressLabel: 'Address',
+      openMap: 'View on map',
       activeBadge: 'Active Presence',
       historicalBadge: 'Historical Mission',
       viewDetails: 'View mission',
@@ -425,6 +461,7 @@ export const UI_TEXT: Record<
       map: 'Mappa Interattiva',
       timeline: 'Linea del Tempo',
       list: 'Elenco Paesi',
+      works: 'Città e Opere',
     },
     filters: {
       allProvinces: 'Tutte le Province / Regioni',
@@ -435,6 +472,10 @@ export const UI_TEXT: Record<
       yearFilterLabel: 'Presenza fino all’anno:',
       resetFilters: 'Azzera filtri',
       showingCount: 'paesi visualizzati',
+      allCountries: 'Tutti i paesi',
+      allCities: 'Tutte le città',
+      searchWorkPlaceholder: 'Cerca opera, parrocchia o indirizzo...',
+      showingWorksCount: 'opere visualizzate',
     },
     stats: {
       migrantsWelcomed: 'Migranti accolti',
@@ -484,6 +525,10 @@ export const UI_TEXT: Record<
       citiesHighlights: 'Località principali',
       ministries: 'Ambiti di missione',
       directoryTitle: 'Opere e Presenza per Città',
+      chooseCityOrWork: 'Scegli città o opera scalabriniana',
+      allCitiesOption: 'Tutte le città',
+      addressLabel: 'Indirizzo',
+      openMap: 'Vedi sulla mappa',
       activeBadge: 'Presenza Attiva',
       historicalBadge: 'Missione Storica',
       viewDetails: 'Vedi missione',
