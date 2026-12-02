@@ -21,6 +21,27 @@ interface InteractiveMapProps {
 const WIDTH = 1000;
 const HEIGHT = 500;
 
+const LABEL_OFFSETS: Record<string, { dx: number; dy: number; anchor?: 'start' | 'middle' | 'end' }> = {
+  pt: { dx: -8, dy: 2, anchor: 'end' },
+  es: { dx: -6, dy: 11, anchor: 'end' },
+  gb: { dx: -8, dy: -4, anchor: 'end' },
+  fr: { dx: -7, dy: 5, anchor: 'end' },
+  be: { dx: 0, dy: -9, anchor: 'middle' },
+  lu: { dx: 8, dy: -3, anchor: 'start' },
+  ch: { dx: 8, dy: 5, anchor: 'start' },
+  de: { dx: 7, dy: -6, anchor: 'start' },
+  it: { dx: 7, dy: 8, anchor: 'start' },
+  gt: { dx: -7, dy: -3, anchor: 'end' },
+  sv: { dx: -7, dy: 9, anchor: 'end' },
+  pa: { dx: 0, dy: 12, anchor: 'middle' },
+  ht: { dx: -6, dy: -6, anchor: 'end' },
+  do: { dx: 7, dy: -4, anchor: 'start' },
+  pr: { dx: 8, dy: 7, anchor: 'start' },
+  tw: { dx: 8, dy: 3, anchor: 'start' },
+  jp: { dx: 8, dy: 2, anchor: 'start' },
+  ph: { dx: 8, dy: 4, anchor: 'start' },
+};
+
 export function InteractiveMap({
   language,
   missions,
@@ -224,7 +245,7 @@ export function InteractiveMap({
               );
             })}
 
-            {/* Interactive Country Pins (ensures small countries like Luxembourg, Haiti, Taiwan, UAE are easy to click) */}
+            {/* Interactive Country Pins & Labels */}
             {missions.map((mission) => {
               const primaryPoint = projection(mission.coordinates);
               const secondaryPoint = mission.secondaryCoordinates
@@ -234,6 +255,12 @@ export function InteractiveMap({
               const secondaryProv = mission.secondaryProvinceId
                 ? PROVINCE_MAP[mission.secondaryProvinceId]
                 : primaryProv;
+              const offset = LABEL_OFFSETS[mission.id] ?? {
+                dx: 0,
+                dy: 11,
+                anchor: 'middle' as const,
+              };
+              const invScale = 1 / Math.sqrt(zoom);
 
               return (
                 <g key={mission.id}>
@@ -249,17 +276,32 @@ export function InteractiveMap({
                       }}
                     >
                       <circle
-                        r={7 / Math.sqrt(zoom)}
+                        r={7 * invScale}
                         fill={primaryProv?.color ?? '#013375'}
                         fillOpacity={0.25}
                       />
                       <circle
-                        r={4.2 / Math.sqrt(zoom)}
+                        r={4.2 * invScale}
                         fill={primaryProv?.color ?? '#013375'}
                         stroke="#FFFFFF"
-                        strokeWidth={1.5 / Math.sqrt(zoom)}
+                        strokeWidth={1.5 * invScale}
                         strokeDasharray={mission.status === 'historical' ? '2,1.5' : undefined}
                       />
+                      <text
+                        x={offset.dx * invScale}
+                        y={offset.dy * invScale}
+                        textAnchor={offset.anchor ?? 'middle'}
+                        fontSize={8.5 * invScale}
+                        fontWeight={700}
+                        fill="#013375"
+                        stroke="#FFFFFF"
+                        strokeWidth={2.6 * invScale}
+                        strokeLinejoin="round"
+                        style={{ paintOrder: 'stroke' }}
+                        className="select-none"
+                      >
+                        {mission.name[language]}
+                      </text>
                     </g>
                   )}
 
@@ -275,15 +317,15 @@ export function InteractiveMap({
                       }}
                     >
                       <circle
-                        r={7 / Math.sqrt(zoom)}
+                        r={7 * invScale}
                         fill={secondaryProv?.color ?? '#FF8B00'}
                         fillOpacity={0.25}
                       />
                       <circle
-                        r={4.2 / Math.sqrt(zoom)}
+                        r={4.2 * invScale}
                         fill={secondaryProv?.color ?? '#FF8B00'}
                         stroke="#FFFFFF"
-                        strokeWidth={1.5 / Math.sqrt(zoom)}
+                        strokeWidth={1.5 * invScale}
                       />
                     </g>
                   )}
